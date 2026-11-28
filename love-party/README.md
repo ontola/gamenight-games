@@ -205,4 +205,4 @@ Missing renderer support is a failed check, never inferred from accepting protoc
 
 ## Party settings
 
-All seven active modes declare game-specific settings. See [the settings reference](https://gamenight.ontola.io/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.
+All seven active modes declare game-specific settings. See [the settings reference](https://splitscreen.club/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.

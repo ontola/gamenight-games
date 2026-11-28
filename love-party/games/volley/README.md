@@ -92,7 +92,7 @@ to the next prepared match.
 The full player circle uses `skin_color`; `shared.face.drawFace` draws the
 transparent face and hat over it. The head anchor stays fixed when artwork
 changes. Hats are not cropped. Profile edits apply through `party_updated`.
-See the [face API](https://gamenight.ontola.io/docs/faces) for centre, radius and mirroring.
+See the [face API](https://splitscreen.club/docs/faces) for centre, radius and mirroring.
 
 ## Checks and packaging
 
