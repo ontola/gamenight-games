@@ -6,6 +6,8 @@ config/description="Tiny bugs. Big trouble. A clay garden bomb battle for 1–4 
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.22,0.34,0.17,1)
 
 [autoload]
 GameNight="*res://addons/gamenight/gamenight.gd"

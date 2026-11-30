@@ -71,6 +71,17 @@ var seed_base := 431
 var skip := 0.0
 var rng := RandomNumberGenerator.new()
 var ui_clock := 0.0
+## The winner's close-up routine (bug.gd GLOATS): a different one each round.
+var gloat_force := -1
+var gloat_last := -1
+## What a picked-up power-up does, popped briefly above the bug that took it.
+const POWER_TEXT := {"capacity":"+1 bomb","range":"Bigger blasts","speed":"Speed up!","kick":"Kick bombs!",
+	"ghost":"Ghost: through sand","mega":"MEGA blasts!","remote":"Remote bombs","pierce":"Blasts pierce sand",
+	"square":"Square blasts","line":"Bomb line!"}
+const CURSE_TEXT := {"slow":"Cursed: slow!","reverse":"Cursed: reversed!","drop":"Cursed: leaky bombs!"}
+const POPUP_LIFE := 1.3
+var popup_root: Control
+var popups: Array = []   # [label, bug index, age]
 
 func _ready() -> void:
 	rng.randomize(); settings.sound = true
@@ -86,6 +97,7 @@ func _ready() -> void:
 		if arg == "--teams": settings.teams = "Teams"
 		if arg.begins_with("--size="): settings.size = arg.substr(7)
 		if arg.begins_with("--skip="): skip = float(arg.substr(7))
+		if arg.begins_with("--gloat="): gloat_force = int(arg.substr(8))
 	GameNight.game_id = "bombing-bugs"
 	GameNight.prepared.connect(_prepared)
 	GameNight.started.connect(func(_id: String): active = true; host_paused = false; countdown = 2.0)
@@ -103,9 +115,8 @@ func _ready() -> void:
 	camera.current = true; _frame_camera(13,11)
 	_build_ui(); _build_audio()
 	_warm_up_shaders()
-	if managed:
-		banner.text = "Getting the garden ready…"
-	else:
+	# Managed: no loading text; the host keeps its room up until we are ready.
+	if not managed:
 		_new_round()
 		if demo:
 			for p in sim.bugs: p.bot = true
@@ -192,9 +203,14 @@ func _prepared(id: String, seats: Array, players: Array) -> void:
 	menu_open = false; overlay.hide(); initial_menu = false
 	GameNight.notify_progress(id,25,"Planting the garden")
 	_new_round()
+	GameNight.notify_progress(id,60,"Warming up the bombs")
+	# Again with this round's garden, bugs and lights in place: the host keeps
+	# its room on screen until ready, so nothing compiles mid-round.
+	await _warm_up_shaders()
 	GameNight.notify_progress(id,90,"Bugs ready")
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if session != id: return
 	GameNight.notify_ready(id)
 	_trace("ready")
 
@@ -309,6 +325,8 @@ func _physics_process(dt: float) -> void:
 		if event.type == "plant" and event.who < views.size(): views[event.who].lay()
 		if event.type == "pickup": _play_sound("pickup:"+str(event.kind))
 		elif event.type in clips: _play_sound(event.type)
+		if event.type == "pickup": _pickup_popup(event)
+		if event.type == "cursed": _pickup_popup({"who":event.who,"kind":"skull"})
 		if event.type in ["out","pickup","cursed","cured"]: _update_badges(int(event.get("who",-1)) if event.type == "pickup" else -1)
 	# Chained bombs in one tick are one bigger bang: louder and deeper with every burning cell.
 	if blasted > 0: _play_boom(blasted)
@@ -324,6 +342,12 @@ func _cut_to_winner() -> void:
 	for i in mini(views.size(),sim.bugs.size()):
 		if sim.bugs[i].alive and sim.bugs[i].team == sim.winner: closeup = i; break
 	if closeup < 0: return
+	var style := gloat_force
+	if style < 0:
+		style = rng.randi() % Bug.GLOATS.size()
+		if style == gloat_last: style = (style+1+rng.randi() % (Bug.GLOATS.size()-1)) % Bug.GLOATS.size()
+	gloat_last = style
+	views[closeup].gloat_style = style
 	views[closeup].gloating = true
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE; camera.fov = 31
 	# Everything nearer than the bug's own cell is clipped, so grass never blocks the shot.
@@ -353,6 +377,7 @@ func _process(dt: float) -> void:
 		views[i].cursed = p.curse != ""
 		# The winner turns to the camera for its close-up.
 		views[i].animate(dt,p.moving and not menu_open and i != closeup,0.0 if i == closeup else p.heading,p.alive)
+	_update_popups(dt)
 	if sim.ended and sim.winner >= 0 and result_time > .8 and closeup < 0: _cut_to_winner()
 	if closeup >= 0 and closeup < views.size():
 		var head: Vector3 = views[closeup].position+Vector3(0,.5,.3)
@@ -366,6 +391,37 @@ func _process(dt: float) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_path)
 		get_tree().quit()
+
+func _pickup_popup(event: Dictionary) -> void:
+	var who := int(event.get("who",-1))
+	if who < 0 or who >= views.size() or who >= sim.bugs.size(): return
+	var kind := str(event.get("kind",""))
+	var text: String = CURSE_TEXT.get(sim.bugs[who].curse,"Cursed!") if kind == "skull" else POWER_TEXT.get(kind,"")
+	if text.is_empty(): return
+	# One at a time per bug: a new pickup replaces the last one's text.
+	for p in popups.duplicate():
+		if p[1] == who: p[0].queue_free(); popups.erase(p)
+	var l := _label(text,30,Color("c9a6ff") if kind == "skull" else Color("fff0bb"))
+	l.add_theme_color_override("font_outline_color",Color("3a2a4a") if kind == "skull" else Color("4b4328")); l.add_theme_constant_override("outline_size",8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_root.add_child(l); l.size = l.get_minimum_size(); l.pivot_offset = l.size*.5; l.scale = Vector2.ZERO
+	popups.append([l,who,0.0])
+
+## Pops up with a little overshoot, drifts up over the bug's head, then fades.
+func _update_popups(dt: float) -> void:
+	for p in popups.duplicate():
+		var l: Label = p[0]; p[2] += dt
+		var t: float = p[2]
+		if t >= POPUP_LIFE or closeup >= 0:
+			l.queue_free(); popups.erase(p); continue
+		var pop := clampf(t/.22,0,1)
+		l.scale = Vector2.ONE*(1.0+.35*sin(pop*PI)*(1.0-pop*.4))*minf(pop*2.5,1.0)
+		l.rotation = sin(t*9.0)*.04*(1.0-pop*.6)
+		l.modulate.a = clampf((POPUP_LIFE-t)/.35,0,1)
+		var head: Vector3 = views[p[1]].global_position+Vector3(0,1.1,0)
+		if camera.is_position_behind(head): l.visible = false; continue
+		var at := camera.unproject_position(head)-Vector2(0,24.0+t*38.0)
+		l.position = at-l.size*.5
 
 func _panel(bg: Color, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new(); s.bg_color = bg
@@ -386,6 +442,7 @@ func _build_ui() -> void:
 	banner = _label("",44); root.add_child(banner); banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); banner.position = Vector2(300,112); banner.size = Vector2(1000,70); banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; banner.add_theme_color_override("font_color",Color("fff0bb")); banner.add_theme_color_override("font_outline_color",Color("4b4328")); banner.add_theme_constant_override("outline_size",8)
 	hint = _label("",18); root.add_child(hint); hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); hint.offset_top = -45; hint.offset_bottom = -12; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hint.add_theme_color_override("font_color",Color("fff3ce")); hint.add_theme_color_override("font_outline_color",Color("3d3928")); hint.add_theme_constant_override("outline_size",5)
 	hint.text = ""
+	popup_root = Control.new(); root.add_child(popup_root); popup_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); popup_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var center := CenterContainer.new(); root.add_child(center); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay = PanelContainer.new(); center.add_child(overlay); overlay.custom_minimum_size = Vector2(560,0)
 	var card := _panel(Color("fff3e0f5"),Color("886842")); card.set_content_margin_all(26); overlay.add_theme_stylebox_override("panel",card)
@@ -604,8 +661,12 @@ func _warm_up_shaders() -> void:
 	# Lit materials (sand, rock, grass, clay) need their omni-light variants too.
 	var light := OmniLight3D.new(); light.omni_range = 60; light.light_energy = .001; light.shadow_enabled = false; add_child(light)
 	if DisplayServer.get_name() != "headless": RenderingServer.force_draw(true)
-	var done := get_tree().create_timer(.15)
-	done.timeout.connect(rig.queue_free); done.timeout.connect(light.queue_free)
+	# Keep it up for a few drawn frames, not a fixed time: on the web the first
+	# frame after loading can take longer than any timer, and a rig freed before
+	# it was ever drawn compiles nothing (the first bomb then froze the browser).
+	if DisplayServer.get_name() != "headless":
+		for _i in 4: await RenderingServer.frame_post_draw
+	rig.queue_free(); light.queue_free()
 
 func _game_logo() -> TextureRect:
 	var logo := TextureRect.new()

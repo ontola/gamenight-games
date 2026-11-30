@@ -32,6 +32,11 @@ const LAY_TIME := .42
 var gloating := false
 var gloat_time := 0.0
 var tongue: MeshInstance3D
+## Which close-up the winner does (GLOATS); main.gd picks one per round.
+var gloat_style := 0
+const GLOATS := ["cackle","smug","tilt","gangsta","spin","finger guns","disco","flex","bow","headbang","yawn"]
+var mouth: MeshInstance3D
+var props: Node3D   # Sunglasses, grins and the like, made on the first gloat frame.
 
 func build(index: int, player_color: Color) -> void:
 	kind = index % 4
@@ -75,7 +80,7 @@ func build(index: int, player_color: Color) -> void:
 			Clay.rod(pivot,Vector3.ZERO,Vector3(side*.21,-.1,.06),.034,dark)
 			Clay.ball(pivot,Vector3(side*.23,-.16,.08),Vector3(.13,.10,.14),dark)
 			legs.append(pivot)
-	Clay.ball(body,Vector3(0,.345,.485),Vector3(.115,.065,.025),dark)
+	mouth = Clay.ball(body,Vector3(0,.345,.485),Vector3(.115,.065,.025),dark)
 
 func animate(dt: float, moving: bool, heading: float, alive: bool) -> void:
 	phase += dt*(18.0 if moving else 2.4)
@@ -99,7 +104,164 @@ func animate(dt: float, moving: bool, heading: float, alive: bool) -> void:
 
 func _gloat(dt: float) -> void:
 	gloat_time += dt
-	var g := gloat_time
+	match GLOATS[gloat_style % GLOATS.size()]:
+		"smug": _smug(gloat_time)
+		"tilt": _tilt(gloat_time)
+		"gangsta": _gangsta(gloat_time)
+		"spin": _spin(gloat_time)
+		"finger guns": _finger_guns(gloat_time)
+		"disco": _disco(gloat_time)
+		"flex": _flex(gloat_time)
+		"bow": _bow(gloat_time)
+		"headbang": _headbang(gloat_time)
+		"yawn": _yawn(gloat_time)
+		_: _cackle(gloat_time)
+
+## Pupil and glint of eye i, nudged by `look` (x right, y up).
+func _look(i: int, look: Vector2) -> void:
+	var off := Vector3(look.x,look.y,0)
+	(eyes[i].get_child(1) as Node3D).position = Vector3(0,.005,.023)+off
+	(eyes[i].get_child(2) as Node3D).position = Vector3(-.013,.035,.043)+off
+
+## Lifts leg i (0-2 left, 3-5 right) by `up` and swings it forward by `fwd`.
+func _leg(i: int, up: float, fwd: float = 0.0) -> void:
+	var side := -1.0 if i < 3 else 1.0
+	legs[i].rotation = Vector3(0,side*fwd,side*up)
+
+func _props() -> Node3D:
+	if props == null: props = Node3D.new(); body.add_child(props)
+	return props
+
+func _ease(t: float) -> float: return t*t*(3.0-2.0*t)
+
+## Dreamworks smirk: heavy lids, one brow up, chin up, a lopsided grin, slow "heh".
+func _smug(g: float) -> void:
+	if props == null:
+		var grin := Clay.ball(_props(),Vector3(.07,.33,.49),Vector3(.15,.035,.03),Color("382d30")); grin.rotation.z = .35
+		var brow := Clay.rod(_props(),Vector3(-.2,.63,.47),Vector3(-.06,.66,.49),.02,Color("382d30")); brow.name = "brow"
+		mouth.visible = false
+	var k := _ease(clampf(g/.6,0,1))
+	eyes[0].scale = Vector3(1,1.0-.45*k,1); eyes[1].scale = Vector3(1,1.0-.6*k,1)
+	for i in 2: _look(i,Vector2(.018,-.02)*k)
+	var brow := props.get_node("brow") as Node3D
+	if not brow.has_meta("y"): brow.set_meta("y",brow.position.y)
+	brow.position.y = float(brow.get_meta("y"))+.03*k+.012*sin(g*2.2)
+	body.rotation.x = -.16*k+.03*sin(g*1.6)
+	body.rotation.z = .08*k
+	body.position.y = .02*absf(sin(g*3.2))*k
+	for i in legs.size(): legs[i].rotation = Vector3.ZERO
+
+## The Shining: wide unblinking eyes on the camera, the head sinks slowly
+## sideways, then a slow, knowing nod. Too slow. Far too slow.
+func _tilt(g: float) -> void:
+	if props == null:
+		Clay.ball(_props(),Vector3(0,.33,.49),Vector3(.22,.05,.03),Color("fff5d9"))
+		mouth.visible = false
+	var k := _ease(clampf(g/2.6,0,1))
+	for i in 2:
+		eyes[i].scale = Vector3.ONE*(1.0+.25*k)
+		var pupil := eyes[i].get_child(1) as Node3D
+		if not pupil.has_meta("s"): pupil.set_meta("s",pupil.scale)
+		pupil.scale = (pupil.get_meta("s") as Vector3)*(1.0-.45*k)
+		_look(i,Vector2.ZERO)
+	body.rotation.z = .5*k
+	body.rotation.x = .1*sin(maxf(g-2.6,0)*1.3)*k
+	body.position.y = 0
+	for i in legs.size(): legs[i].rotation = Vector3.ZERO
+
+## Shades drop in, lean back, front legs folded, a slow cool bob on the beat.
+func _gangsta(g: float) -> void:
+	if props == null:
+		var shades := Node3D.new(); shades.name = "shades"; _props().add_child(shades)
+		for side in [-1,1]: Clay.ball(shades,Vector3(side*.125,.51,.505),Vector3(.17,.11,.04),Color("15120f"))
+		Clay.rod(shades,Vector3(-.05,.53,.51),Vector3(.05,.53,.51),.018,Color("15120f"))
+	var drop := _ease(clampf(g/.45,0,1))
+	(props.get_node("shades") as Node3D).position.y = .7*(1.0-drop)
+	(props.get_node("shades") as Node3D).visible = true
+	var lean := _ease(clampf((g-.3)/.5,0,1))
+	body.rotation.x = -.22*lean
+	body.rotation.y = .35*lean
+	var beat := absf(sin(g*PI*1.9))
+	body.position.y = .025*beat*lean
+	body.rotation.z = -.05*lean+.03*beat*lean
+	# Front legs crossed over the chest; the rest planted wide.
+	_leg(0,.9*lean,.9*lean); _leg(3,.9*lean,.9*lean)
+	for i in [1,2,4,5]: _leg(i,-.15*lean)
+
+## A victory pirouette that slows into a wobbly stop facing the camera.
+func _spin(g: float) -> void:
+	var k := clampf(g/1.4,0,1)
+	body.rotation.y = TAU*2.0*(1.0-pow(1.0-k,3.0))
+	var wob := exp(-maxf(g-1.4,0)*3.0)*(1.0 if g > 1.4 else 0.0)
+	body.rotation.z = sin(g*16.0)*.12*wob
+	body.position.y = .12*sin(k*PI)
+	for i in legs.size(): _leg(i,.7*sin(k*PI))
+	for i in 2: _look(i,Vector2(sin(g*20.0),cos(g*17.0))*.02*sin(k*PI))
+
+## Wink, wink, pew pew: front legs point at the camera and fire.
+func _finger_guns(g: float) -> void:
+	var aim := _ease(clampf(g/.35,0,1))
+	var recoil := maxf(0.0,sin(g*TAU*1.3))
+	recoil = recoil*recoil*recoil
+	_leg(0,1.1*aim+.3*recoil,.7*aim); _leg(3,1.1*aim+.3*recoil,.7*aim)
+	var wink := fmod(g,1.6)
+	eyes[0].scale = Vector3(1,.12 if wink > .9 and wink < 1.25 else 1.0,1)
+	eyes[1].scale = Vector3.ONE*1.08
+	body.rotation.x = -.18*aim-.06*recoil
+	body.rotation.z = .1*aim
+	body.position.y = 0
+
+## Hips (well, abdomen) sway, legs kick in turn, eyes roll with the beat.
+func _disco(g: float) -> void:
+	var b := g*TAU*1.1
+	body.rotation.z = sin(b)*.22
+	body.rotation.y = sin(b*.5)*.4
+	body.position.y = absf(sin(b))*.07
+	for i in legs.size(): _leg(i,maxf(0.0,sin(b+i*1.05))*.9)
+	for i in 2: _look(i,Vector2(sin(b)*.025,.015))
+
+## Puffs up and flexes: squinting with the effort, legs up like biceps.
+func _flex(g: float) -> void:
+	var k := _ease(clampf(g/.5,0,1))
+	var pump := .5+.5*sin(g*TAU*.9)
+	body.scale = Vector3.ONE*(1.0+.18*k+.06*pump*k)
+	for i in 2: eyes[i].scale = Vector3(1,1.0-.55*k*pump,1)
+	for i in legs.size(): _leg(i,(1.2 if i % 3 == 0 else .5)*k*(.8+.2*pump))
+	body.position.y = .03*k
+	body.rotation.x = -.08*k
+
+## A deep, theatrical bow, held a beat, then back up. Repeat for the crowd.
+func _bow(g: float) -> void:
+	var c := fmod(g,2.4)
+	var k := _ease(clampf(c/.7,0,1))*(1.0-_ease(clampf((c-1.4)/.6,0,1)))
+	body.rotation.x = .55*k
+	body.position.y = -.04*k
+	_leg(0,.6*k,.8*k); _leg(3,.3*k,-.4*k)
+	for i in 2: eyes[i].scale = Vector3(1,1.0-.8*k,1)
+
+## Headbanging to music only it can hear.
+func _headbang(g: float) -> void:
+	var b := sin(g*TAU*2.4)
+	body.rotation.x = .28*b
+	body.position.y = .03*absf(b)
+	body.rotation.z = .06*sin(g*TAU*.6)
+	for i in 2: eyes[i].scale = Vector3(1,.15,1)
+	for i in legs.size(): _leg(i,.25*absf(b) if i % 3 == 0 else 0.0)
+
+## Can't even be bothered: a long stretch and an enormous yawn, then sleepy lids.
+func _yawn(g: float) -> void:
+	var c := fmod(g,3.2)
+	var k := sin(clampf(c/1.6,0,1)*PI)
+	if not mouth.has_meta("s"): mouth.set_meta("s",mouth.scale)
+	mouth.scale = (mouth.get_meta("s") as Vector3)*Vector3(1.0+.6*k,1.0+2.2*k,1.0+1.5*k)
+	mouth.position = Vector3(0,.345-.04*k,.485)
+	body.scale = Vector3(1.0-.04*k,1.0+.12*k,1.0-.04*k)
+	body.rotation.x = -.2*k
+	for i in 2: eyes[i].scale = Vector3(1,maxf(.1,.55-.5*k),1)
+	for i in legs.size(): _leg(i,.6*k if i % 3 == 0 else 0.0)
+
+## Original: bulging rolling eyes, tongue out, a wheezing cackle.
+func _cackle(g: float) -> void:
 	if tongue == null:
 		tongue = Clay.ball(body,Vector3(.04,.29,.52),Vector3(.12,.04,.2),Color("e8697a")); tongue.rotation.x = .7
 	# Mismatched eyes bulge and roll on their own, a little cross-eyed.
