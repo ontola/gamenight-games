@@ -519,8 +519,8 @@ func _lose_life(p: Dictionary) -> void:
 		if hud: hud.eliminated(p.name, p.color)
 		if p.view: p.view.visible = false
 	else:
+		# The hearts on the rider cards already show what's left: no toast.
 		p.respawn_left = RESPAWN_DELAY
-		if hud: hud.toast("%s: %d %s LEFT" % [p.name, p.lives, "LIFE" if p.lives == 1 else "LIVES"], p.color)
 
 func _respawn_rider(p: Dictionary) -> void:
 	# Rejoin behind the pack, on the trail, never across the finish line.

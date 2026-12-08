@@ -71,5 +71,26 @@ func _init() -> void:
 			b.place(mountain, 9.2, 0.0, speed)
 			Bike._collide_obstacles(b, mountain)
 			check(b.crashed == (speed == 12.0), "same impact must have same outcome across difficulty")
+	# Coming down on a rock never leaves you perched on it: too slow to roll
+	# off and you go down within half a second, fast enough and you ride on.
+	for hz in [60, 120]:
+		for drop in [[0.6, 0.9, 0.6], [0.6, 0.9, 2.0], [1.3, 1.0, 1.0], [0.6, 0.9, 9.0]]:
+			var rc := FlatCourse.new(1, 200.0)
+			rc.rocks = [{"s": 10.0, "d": 0.0, "r": drop[1], "h": drop[0], "kind": "rock"}]
+			b = Bike.new()
+			b.place(rc, 10.0 - drop[2] * 0.25, 0.0, drop[2])
+			b.grounded = false
+			b.y = drop[0] + 0.8
+			var still := 0.0
+			var ok := false
+			for tick in hz * 3:
+				Bike.step(b, rc, {}, 1.0 / hz)
+				if b.crashed or Vector2(b.s - 10.0, b.d).length() > drop[1] + 1.0:
+					ok = true
+					break
+				still = still + 1.0 / hz if b.grounded else 0.0
+				if still > 0.6: break
+			check(ok, "landing on rock h=%s at %s m/s hz=%s must resolve, sat %.2fs at %.2f" % [drop[0], drop[2], hz, still, b.s])
+			if drop[2] > 5.0: check(not b.crashed, "a fast landing on a low rock rides on, got %s" % b.crash_reason)
 	print("WHEEL_CONTACT_PASS" if failures == 0 else "WHEEL_CONTACT_FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)

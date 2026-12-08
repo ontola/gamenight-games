@@ -364,11 +364,11 @@ func height(s: float, d: float) -> float:
 	h += 0.003 * across * across
 	# Big knolls and hollows across the whole slope, so the valley floor
 	# rolls instead of lying flat between two banks.
-	h += wild * _lake_calm(s, d) * _noise.get_noise_2d(s * 1.3 + 2600.0, d * 1.3) * 3.2
+	h += wild * _lake_calm(s, d) * _noise.get_noise_2d(s * 1.3 + 2600.0, d * 1.3) * 2.8
 	# Rolls, spines and hollows, then rubble on top. Calm round a lake.
 	var calm := _lake_calm(s, d) * (1.0 - 0.92 * _road_blend(s, d))
 	wild *= calm
-	h += wild * (_noise.get_noise_2d(s * 4.0, d * 4.0) * 1.9 + _noise.get_noise_2d(s * 14.0 + 300.0, d * 14.0) * 0.35)
+	h += wild * (_noise.get_noise_2d(s * 4.0, d * 4.0) * 1.55 + _noise.get_noise_2d(s * 14.0 + 300.0, d * 14.0) * 0.28)
 	h += wild * _detail.get_noise_2d(s, d) * 0.16
 	h += _bands_at(s, d)
 	h += _set_pieces_at(s, d)

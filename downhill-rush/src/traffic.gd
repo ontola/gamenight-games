@@ -325,11 +325,12 @@ func _place_hiker(h: Dictionary, dt: float) -> void:
 	node.rotation.y = atan2(-(ahead.x - p.x), -(ahead.z - p.z))
 	var body: Node3D = node.get_child(0)
 	var walking: bool = h.down <= 0.0 and (not h.heard or (h.wait <= 0.0 and absf(h.aside - h.d) > 0.05))
-	if walking: h.phase = float(h.get("phase", 0.0)) + dt * 7.0
-	var swing: float = sin(float(h.get("phase", 0.0))) * 0.45 if walking else 0.0
-	body.get_node("LegL").rotation.x = swing
-	body.get_node("LegR").rotation.x = -swing
-	body.position.y = absf(sin(float(h.get("phase", 0.0)))) * 0.04 if walking else 0.0
+	if walking: h.phase = float(h.get("phase", 0.0)) + dt * 9.0
+	# Cut-out style, like the bear: the legs stay put and the whole body
+	# hops along with a little side-to-side rock.
+	var phase := float(h.get("phase", 0.0))
+	body.position.y = absf(sin(phase)) * 0.12 if walking else 0.0
+	body.rotation.z = sin(phase) * 0.08 if walking else 0.0
 	# Flat on their back after a hit.
 	body.rotation.x = lerpf(body.rotation.x, -1.45 if h.down > 0.0 else 0.0, minf(1.0, dt * 9.0))
 

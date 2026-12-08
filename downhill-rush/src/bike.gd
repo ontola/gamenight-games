@@ -14,6 +14,9 @@ const HALF_LENGTH := 0.65
 const AXLE := 0.6             ## Front axle height above the ground, m.
 const WHEEL_REACH := 0.35     ## How far in front of the front axle the tyre reaches.
 const BRAKE_LOCK := 0.8       ## Firm trigger pressure locks wheel rotation.
+const ROCK_PERCH := 0.12      ## Riding this high on a rock counts as being on top of it.
+const ROCK_ROLL_ON := 3.0     ## Land on a rock slower than this and you tip off it, m/s.
+const ROCK_STALL := 1.5       ## Below this speed on top of a rock you can't balance, m/s.
 
 var s := 0.0
 var d := 0.0
@@ -231,7 +234,9 @@ static func step(b: Bike, c: Course, input: Dictionary, dt: float) -> void:
 	# Wedged in a pocket of rocks: hop off and walk the bike out.
 	# Same when you've ground to a halt on a bank without braking.
 	var stalled := b.grounded and b.v < 0.8 and brake < 0.1
-	b.pinned = b.pinned + dt if (b.touching and b.v < 4.5) or stalled else maxf(0.0, b.pinned - dt * 2.0)
+	# Stopped on top of a boulder is never a place to wait: tip off it quickly.
+	var perched := b.grounded and b.v < ROCK_STALL and riding_height(b, c, b.s, b.d) - c.height(b.s, b.d) > ROCK_PERCH
+	b.pinned = b.pinned + dt if (b.touching and b.v < 4.5) or stalled or perched else maxf(0.0, b.pinned - dt * 2.0)
 	# Rocking back and forth in a thicket without getting anywhere counts too.
 	if Vector2(b.s - b._stuck_s, b.d - b._stuck_d).length() > 1.5 or (brake > 0.3 and b.v < 0.3):
 		b._stuck_s = b.s
@@ -239,7 +244,7 @@ static func step(b: Bike, c: Course, input: Dictionary, dt: float) -> void:
 		b._stuck_t = 0.0
 	else:
 		b._stuck_t += dt
-	if (b.pinned > (1.0 if b.touching else 2.0) or b._stuck_t > 3.0) and b.invulnerable <= 0.0:
+	if (b.pinned > (0.4 if perched else 1.0 if b.touching else 2.0) or b._stuck_t > 3.0) and b.invulnerable <= 0.0:
 		# Truly stuck, or stopped dead: a bike can't stand up by itself, so
 		# you topple over, and get going again on clear ground past whatever
 		# held you.
@@ -283,6 +288,7 @@ static func _land(b: Bike, c: Course, ground: float) -> void:
 	if b.invulnerable <= 0.0 and b.severity > c.crash_limit:
 		_crash(b, "landing")
 		return
+	var on_rock := ground - c.height(b.s, b.d) > ROCK_PERCH
 	# Project the incoming velocity onto the final contact direction. v is
 	# HORIZONTAL speed: storing tangent speed here adds energy on every slope.
 	var next_psi := wrapf(b.psi + b.yaw * 0.3, -PI, PI)
@@ -298,6 +304,11 @@ static func _land(b: Bike, c: Course, ground: float) -> void:
 	b.yaw = 0.0
 	b.vy = b.v * next_along
 	b.pitch = atan(next_along)
+	# Come down on a boulder with no speed left to roll off it and you don't
+	# get to perch there: the bike tips off the rock and you go down at once.
+	# Carry enough speed and you ride straight over it.
+	if on_rock and b.v < ROCK_ROLL_ON and b.invulnerable <= 0.0:
+		_crash(b, "landing")
 
 ## Rounded stones below axle height form part of the riding surface. The
 ## tyre radius rounds their shoulder; each axle samples it independently.
@@ -337,8 +348,14 @@ static func _collide_obstacles(b: Bike, c: Course, steer := 0.0) -> void:
 		var dd: float = o.d - b.d
 		var r: float = o.r + RIDER_RADIUS
 		if ds * ds + dd * dd > r * r: continue
-		if b.y - c.height(o.s, o.d) > o.h: continue
+		var above: float = b.y - c.height(o.s, o.d) - o.h
+		if above > 0.0: continue
 		var dist := sqrt(ds * ds + dd * dd)
+		# Dropping out of the air onto the top of a big boulder: there's no
+		# riding off that, you crash on it rather than sink in and get stuck.
+		if o.kind == "rock" and o.h >= AXLE * 1.1 and not b.grounded and b.vy < 0.0 and above > -0.6 and dist < o.r:
+			_crash(b, "landing")
+			return
 		var n := Vector2(ds, dd) / maxf(dist, 0.001)
 		var heading := Vector2(cos(b.psi), sin(b.psi))
 		# Anything lower than the front axle the wheel just rolls over.
