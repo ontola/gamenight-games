@@ -40,13 +40,14 @@ def main():
             seats = [{"index":2,"controller":"pad-seven","occupant":{"kind":"local","player_id":"ada"}},
                      {"index":5,"controller":"pad-three","occupant":{"kind":"local","player_id":"bea"}}]
             peer.send(type="prepare", session=session, game="bombing-bugs", seats=seats, players=[{"id":"ada","name":"Ada","color":"#68bbdd"},{"id":"bea","name":"Bea"}])
+            assert peer.expect("participation")["instant_join"] is False
             peer.expect("ready")
             time.sleep(.2)
             peer.send(type="start", session=session)
-            def frames(seconds, buttons=0, x=0):
+            def frames(seconds, buttons=0, x=0, pad="pad-seven"):
                 end = time.monotonic()+seconds
                 while time.monotonic() < end:
-                    peer.send(type="controller_frame", controllers=[{"controller":"pad-seven","axes":[x,0,0,0,0,0],"buttons":buttons}])
+                    peer.send(type="controller_frame", controllers=[{"controller":pad,"axes":[x,0,0,0,0,0],"buttons":buttons}])
                     time.sleep(.025)
             frames(3.0, x=32767)
             # Host settings must wait for a round boundary.
@@ -61,6 +62,10 @@ def main():
             frames(.1)
             frames(.1,buttons=1<<6)  # Back requests lobby.
             peer.expect("request_overlay")
+            # Ada is kicked in the lobby: the round goes on, Bea now sits at
+            # index 2 and keeps her own pad, an AI takes Ada's bug.
+            peer.send(type="party_updated", session=session, seats=[{"index":2,"controller":"pad-three","occupant":{"kind":"local","player_id":"bea"}}], players=[{"id":"bea","name":"Bea"}], presence=[])
+            frames(2.0, x=-32767, pad="pad-three")
             peer.send(type="dispose", session=session)
             time.sleep(.2)
             assert game.poll() is None
@@ -85,6 +90,8 @@ def main():
     assert by_event["pause"]["options"]["speed"] == 32, states
     assert by_event["pause"]["pending"]["speed"] == 45, states
     assert by_event["menu"]["menu"] is True and "dispose" in by_event, states
+    assert "left" in by_event, states
+    assert by_event["dispose"]["positions"][1][0] < by_event["left"]["positions"][1][0] - .5, states
     print("PASS managed lifecycle, nonzero seat input, pause freeze, Start menu, Back overlay, next-round settings, host-loss exit")
 
 

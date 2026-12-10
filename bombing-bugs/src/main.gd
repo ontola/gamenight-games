@@ -106,6 +106,7 @@ func _ready() -> void:
 	GameNight.disposed.connect(func(_id: String): _trace("dispose"); active = false; session = ""; menu_open = false; overlay.hide())
 	GameNight.setting_changed.connect(_setting)
 	GameNight.roster_changed.connect(_roster_changed)
+	GameNight.player_left.connect(_player_left)
 	# A profile picked up in the lobby: new name and face, same round.
 	GameNight.players_updated.connect(func(players: Array) -> void: _roster_changed(host_seats, players, []))
 	GameNight.declare_settings(SETTINGS)
@@ -211,6 +212,9 @@ func _prepared(id: String, seats: Array, players: Array) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if session != id: return
+	# Leavers turn into AI bugs (_player_left), so the host never restarts
+	# the round for them; newcomers play from the next round.
+	GameNight.notify_participation(id,false)
 	GameNight.notify_ready(id)
 	_trace("ready")
 
@@ -228,6 +232,15 @@ func _roster_changed(seats: Array, players: Array, _presence: Array) -> void:
 				bug.name = profile.get("name",bug.name); bug.profile = profile
 	_update_badges()
 
+## Someone left the party mid-round: an AI drives their bug from here on,
+## name, colour and score kept. Next round they are simply not seated.
+func _player_left(_seat: int, player_id: String) -> void:
+	for bug in sim.bugs:
+		if not bug.bot and str(bug.get("id","")) == player_id:
+			bug.bot = true; bug.source = ""
+			_trace("left")
+	_update_badges()
+
 func _setting(key: String, value: Variant) -> void:
 	for spec in SETTINGS:
 		if spec.key != key: continue
@@ -243,7 +256,8 @@ func _raw(p: Dictionary) -> Dictionary:
 	var dir := Vector2.ZERO
 	var a := false; var start := false; var b := false; var back := false
 	if p.get("source") == "seat":
-		var f := GameNight.frame_for_seat(p.device)
+		# By person: seats move when someone leaves or trades places mid-round.
+		var f := GameNight.frame_for_player(str(p.get("id",""))) if str(p.get("id","")) != "" else GameNight.frame_for_seat(p.device)
 		dir = Vector2(GameNight.axis(f,0),GameNight.axis(f,1))
 		if GameNight.button(f,10): dir.y = -1
 		if GameNight.button(f,11): dir.y = 1
