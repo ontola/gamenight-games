@@ -13,6 +13,13 @@ as game settings and apply to the next round. Rounds repeat automatically.
 Bots forecast ball trajectories through wall, net and platform bounces, aim
 their receptions, time jumps, and divide court coverage with a teammate.
 
+With rotating rules on, every round is one of thirteen variants, shuffled so each
+comes up once before any repeats: classic, two balls, moon gravity, lava saves, a
+small fast ball, a giant ball, an exploding ball, ice, trampoline, wind, a ball
+that vanishes over the net, pinball bumpers and a net that moves up and down.
+Lava takes you out until the next serve. Teammates are solid: block them, stand
+on them, or jump off their heads.
+
 | Player | Move | Jump | Smash |
 | --- | --- | --- | --- |
 | P1 | A / D | W | Space |

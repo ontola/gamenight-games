@@ -16,7 +16,8 @@ function M.roster(players)
 end
 function M.new(players)
  local settings=M.preferences()
- local s=S.new({seats=M.roster(players),arena=settings.arena,bomb=settings.bomb,target=settings.target,variety=settings.variety})
+ local s=S.new({seats=M.roster(players),arena=settings.arena,bomb=settings.bomb,target=settings.target,variety=settings.variety,
+  seed=love.math and love.math.random(1,2000000000) or 1})
  for i,p in ipairs(s.players) do
   local identity=players[i]
   p.id,p.controller,p.color,p.skin_color=identity.id,identity.controller,identity.color,identity.skin_color
@@ -52,10 +53,11 @@ local function effects(app,dt)
   for i=#fx.trail,1,-1 do fx.trail[i].life=fx.trail[i].life-dt*3; if fx.trail[i].life<=0 then table.remove(fx.trail,i) end end
   if app.game.phase=="play" then
     for _,b in ipairs(app.game.balls or {app.game.ball}) do
-      if b.ghost<=0 then fx.trail[#fx.trail+1]={x=b.x,y=b.y,r=b.r*.65,life=1} end
+      if b.ghost<=0 and S.visible(app.game,b)>=1 then fx.trail[#fx.trail+1]={x=b.x,y=b.y,r=b.r*.65,life=1} end
     end
   end
   for _,e in ipairs(app.game.events) do
+    if e.kind=="bump" then app.game.bumped=app.game.bumped or {}; app.game.bumped[e.x]=app.game.time end
     A.play(e.kind)
     local big=e.kind=="explode" or e.kind=="defeat" or e.kind=="lava" or e.kind=="point" or e.kind=="win" or e.kind=="smash"
     local count=big and 38 or 10

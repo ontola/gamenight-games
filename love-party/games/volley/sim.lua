@@ -2,9 +2,39 @@
 local S = { W = 1280, H = 800, floor = 684, net = 468, radius = 29 }
 S.moveSpeed=650
 S.lavaPatches={{x=243,w=100},{x=937,w=100}}
-S.rules={"classic","double","moon","lava","speed"}
-S.ruleNames={classic="CLASSIC VOLLEY",double="DOUBLE TROUBLE",moon="MOON BALL",lava="LAVA SAVES",speed="FAST & SMALL"}
-S.ruleHints={classic="Get it over the net.",double="Two balls. First floor hit ends the rally.",moon="Low gravity for players and balls.",lava="Glowing floor saves the ball. Players still burn!",speed="A smaller ball with faster hits."}
+S.rules={"classic","double","moon","lava","speed","giant","bomb","ice","bounce","wind","ghost","pinball","net"}
+S.ruleNames={classic="CLASSIC VOLLEY",double="DOUBLE TROUBLE",moon="MOON BALL",lava="LAVA SAVES",speed="FAST & SMALL",
+  giant="BIG BERTHA",bomb="HOT POTATO",ice="ON ICE",bounce="TRAMPOLINE",wind="GALE FORCE",ghost="NOW YOU SEE IT",pinball="PINBALL",net="MOODY NET"}
+S.ruleHints={classic="Get it over the net.",double="Two balls. First floor hit ends the rally.",moon="Low gravity for players and balls.",lava="Glowing floor saves the ball. Players still burn!",speed="A smaller ball with faster hits.",
+  giant="One enormous, floaty ball.",bomb="The ball explodes. Don't stand too close!",ice="Slippery floor. Good luck stopping.",
+  bounce="Everybody bounces. Time your jump to fly!",wind="The wind takes the ball. Watch it turn.",
+  ghost="The ball vanishes over the net.",pinball="Bumpers! Nobody knows where it goes.",net="The net goes up and down."}
+S.bumpers={{x=190,y=380,r=32},{x=470,y=310,r=28},{x=640,y=225,r=26},{x=810,y=310,r=28},{x=1090,y=380,r=32}}
+-- Top of the net right now; it only moves in the Moody Net rounds.
+function S.netTop(g) return g.rule=="net" and 480+math.sin(g.time*1.5)*115 or S.net end
+-- Sideways push on the ball, swinging from one side to the other.
+function S.wind(g) return g.rule=="wind" and math.sin(g.time*.9)*430 or 0 end
+-- How visible a ball is: in Now You See It it fades out around the net.
+function S.visible(g,b)
+  if g.rule~="ghost" then return 1 end
+  return math.max(0,math.min(1,(math.abs(b.x-640)-130)/110))
+end
+-- The order rounds come in: as listed, or shuffled per pass when seeded.
+local function nextRule(g)
+  local n=#S.rules
+  local i=(g.round-1)%n+1
+  if not g.seed then return S.rules[i] end
+  if i==1 then
+    local last=g.order and g.order[n]
+    g.order={}; for k,v in ipairs(S.rules) do g.order[k]=v end
+    for k=n,2,-1 do
+      g.seed=(g.seed*16807)%2147483647
+      local j=g.seed%k+1; g.order[k],g.order[j]=g.order[j],g.order[k]
+    end
+    if g.order[1]==last then g.order[1],g.order[2]=g.order[2],g.order[1] end
+  end
+  return g.order[i]
+end
 function S.lava(g) return g.arena=="lava" or g.rule=="lava" end
 S.arenas = {
   { id = "beach", name = "SUNSET BEACH", subtitle = "Just you, the net, and questionable teamwork.", tag = "THE CLASSIC" },
@@ -43,13 +73,14 @@ local function spawn(g,p)
 end
 function S.serve(g, team)
   g.round=(g.round or 0)+1
-  g.rule=g.fixedRule or (g.variety and S.rules[(g.round-1)%#S.rules+1] or "classic")
+  g.rule=g.fixedRule or (g.variety and nextRule(g) or "classic")
+  g.bomb=g.bombAlways or g.rule=="bomb"
   g.gravity=g.rule=="moon" and .55 or 1
   g.botForecast=nil
   g.serveTeam = team
   g.ball = {x=team == 1 and 320 or 960,y=250,vx=0,vy=0,r=20,fuse=6.5,ghost=0,touches=0,angle=0,ignoreTime=0}
   g.balls={g.ball}
-  if g.rule=="speed" then g.ball.r=14 end
+  if g.rule=="speed" then g.ball.r=14 elseif g.rule=="giant" then g.ball.r=48 end
   if g.rule=="double" then
     g.balls[2]={x=team==1 and 960 or 320,y=310,vx=0,vy=0,r=20,fuse=7.5,ghost=0,touches=0,angle=0,ignoreTime=0}
   end
@@ -58,7 +89,7 @@ function S.serve(g, team)
     p.x,p.y,p.vx,p.vy,p.out,p.grounded,p.cooldown = spawn(g,p),S.floor-S.radius,0,0,0,true,0
     p.jumpWas,p.coyote,p.buffer,p.support = false,.1,0,nil
     p.botJumpUntil,p.botNextJump=0,0
-    p.botInput,p.botThinkAt=nil,0
+    p.botInput,p.botThinkAt,p.botCross=nil,0,nil
     p.defeated=false
     p.swing,p.smashCooldown,p.smashWas,p.aimDisplay=0,0,false,0
     p.aimX,p.aimY=p.team==1 and .79 or -.79,-.61
@@ -66,7 +97,7 @@ function S.serve(g, team)
 end
 function S.new(opts)
   opts = opts or {}
-  local g = {arena=opts.arena or "beach", bomb=opts.bomb or false, target=opts.target or 10,
+  local g = {arena=opts.arena or "beach", bombAlways=opts.bomb or false,seed=opts.seed and math.floor(opts.seed)%2147483646+1, target=opts.target or 10,
     score={0,0}, players={}, time=0, events={}, phase="serve", timer=0,variety=opts.variety or false,fixedRule=opts.rule}
   local seats = opts.seats or {{slot=1,name="YOU",bot=false},{slot=2,name="RIVAL",bot=true}}
   for i,s in ipairs(seats) do
@@ -94,7 +125,7 @@ local function forecast(g)
   g.botForecast={ball=g.ball,time=g.time,touches=g.ball.touches,path=path}
   return path
 end
-function S.bot(g,p)
+local function botPlan(g,p)
   if p.out>0 or p.defeated then return {} end
   if p.botInput and g.time<(p.botThinkAt or 0) then return p.botInput end
   p.botThinkAt=g.time+.18
@@ -147,7 +178,12 @@ function S.bot(g,p)
     -- Approach the pit lip before jumping; do not jump at distant lava or park in it.
     local move=target>p.x and 1 or -1
     if p.grounded and S.hazard(p.x+move*48) and math.abs(target-p.x)>35 then jump=true end
-    if S.hazard(target) and chaser~=p then target=p.team==1 and 145 or 1135 end
+    if chaser~=p then
+      -- Keep to this side of the pit: two bots crossing at once collide over it.
+      local outer=p.team==1 and p.x<293 or p.team==2 and p.x>987
+      if p.team==1 then target=outer and 145 or 440 else target=outer and 1135 or 840 end
+      jump=false
+    end
   end
   -- A teammate in the way is solid: hop over them.
   if chaser==p and p.grounded then
@@ -169,9 +205,51 @@ function S.bot(g,p)
   local near=(b.x-p.x)^2+(b.y-p.y)^2<72^2
   p.botInput={move=move*.88,jump=g.time<(p.botJumpUntil or 0),
     smash=chaser==p and near and (p.smashCooldown or 0)<=0 and g.phase=="play",
-    aimX=direction,aimY=b.y<S.net-65 and .35 or -.95}
+    aimX=direction,aimY=b.y<S.netTop(g)-65 and .35 or -.95}
   return p.botInput
 end
+-- Burning costs the whole round, so every tick a bot checks that it lands on
+-- solid ground: it stops at the lip, or jumps and holds its course across.
+local function careful(g,p,plan)
+  if not S.lava(g) then return plan end
+  local move,jump=plan.move or 0,plan.jump or false
+  for _,patch in ipairs(S.lavaPatches) do
+    local lo,hi=patch.x-14,patch.x+patch.w+14
+    if p.grounded and not p.support then
+      p.botCross=nil
+      local dir=move>0 and 1 or -1
+      local gap=dir>0 and lo-p.x or p.x-hi
+      local toward=(dir>0 and p.x<=lo+14) or (dir<0 and p.x>=hi-14)
+      if toward and gap<20+math.abs(p.vx)*.09 and gap>-30 then
+        if jump or math.abs(move)>.6 then jump=true; move=dir; p.botCross=dir
+        else move=-dir*.4 end
+      elseif jump and toward and gap<330 then
+        -- A jump from here might come down in it: go straight up instead.
+        move=0
+      end
+    elseif not p.grounded then
+      local a,b,c=790*(g.gravity or 1),p.vy,-(S.floor-S.radius-p.y)
+      local t=(-b+math.sqrt(math.max(0,b*b-4*a*c)))/(2*a)
+      local land=p.x+p.vx*t
+      if p.botCross then move=p.botCross; jump=true
+      elseif (land>lo-10 and land<hi+10) or (p.x>lo and p.x<hi) then
+        local left,right=p.x-lo+12,hi+12-p.x
+        local to=left<right and -1 or 1
+        move=to
+      end
+    end
+  end
+  if p.botCross and not p.grounded and p.vy>0 then
+    -- Past the far lip already: free to play the ball again.
+    local over=true
+    for _,patch in ipairs(S.lavaPatches) do
+      if p.x>patch.x-40 and p.x<patch.x+patch.w+40 then over=false end
+    end
+    if over and math.abs(p.vx)<60 then p.botCross=nil end
+  end
+  return {move=move,jump=jump,smash=plan.smash,aimX=plan.aimX,aimY=plan.aimY}
+end
+function S.bot(g,p) return careful(g,p,botPlan(g,p)) end
 local function playerStep(g,p,input,dt,platforms,oldPlatforms)
   p.cooldown = math.max(0,p.cooldown-dt)
   p.swing=math.max(0,(p.swing or 0)-dt)
@@ -190,7 +268,7 @@ local function playerStep(g,p,input,dt,platforms,oldPlatforms)
     p.aimDisplay=.15
   elseif p.swing<=0 then
     ax=p.team==1 and 1 or -1
-    ay=g.ball.y<S.net-65 and .32 or -.8
+    ay=g.ball.y<S.netTop(g)-65 and .32 or -.8
     length=math.sqrt(ax*ax+ay*ay); p.aimX,p.aimY=ax/length,ay/length
   end
   if input.smash and not p.smashWas and p.smashCooldown<=0 and g.phase=="play" then
@@ -202,15 +280,19 @@ local function playerStep(g,p,input,dt,platforms,oldPlatforms)
     p.y = p.y + platforms[p.support].y-oldPlatforms[p.support].y
   end
   p.coyote = p.grounded and .10 or math.max(0,p.coyote-dt)
-  p.buffer = jump and not p.jumpWas and .12 or math.max(0,p.buffer-dt)
+  local bouncy=g.rule=="bounce"
+  p.buffer = jump and not p.jumpWas and (bouncy and .2 or .12) or math.max(0,p.buffer-dt)
   if p.buffer>0 and p.coyote>0 then
-    p.vy=-690; p.grounded=false; p.support=nil; p.coyote=0; p.buffer=0
+    p.vy=bouncy and -900 or -690; p.grounded=false; p.support=nil; p.coyote=0; p.buffer=0
     event(g,"jump",p.x,p.y+S.radius,p.team)
   end
+  -- The trampoline never lets anyone stand still.
+  if bouncy and p.grounded then p.vy=-430; p.grounded=false; p.support=nil end
   if not jump and p.jumpWas and p.vy < -280 then p.vy=-280 end
   p.jumpWas=jump
   local desired = move*S.moveSpeed
-  p.vx = p.vx + clamp(desired-p.vx,-5200*dt,5200*dt)
+  local grip=(g.rule=="ice" and p.grounded) and 620 or 5200
+  p.vx = p.vx + clamp(desired-p.vx,-grip*dt,grip*dt)
   local oldBottom=p.y+S.radius
   p.x=p.x+p.vx*dt
   p.vy=p.vy+1580*(g.gravity or 1)*dt
@@ -314,7 +396,7 @@ local function point(g,team,b)
   if g.score[team]>=g.target then g.winner=team; event(g,"win",640,320,team) end
 end
 local function smashReach(g,p,b,platforms)
-  local obstacles={{x=632,y=S.net,w=16,h=S.floor-S.net}}
+  local obstacles={{x=632,y=S.netTop(g),w=16,h=S.floor-S.netTop(g)}}
   for _,r in ipairs(platforms) do obstacles[#obstacles+1]=r end
   -- A swing cannot reach through the net or a solid platform.
   for i=1,12 do
@@ -351,20 +433,39 @@ local function stepBall(g,b,dt,platforms)
   -- Microsteps keep even a maximum-speed spike from tunnelling through a platform.
   local n=math.max(1,math.ceil(math.sqrt(b.vx*b.vx+b.vy*b.vy)*dt/8))
   local h=dt/n
+  local net,wind=S.netTop(g),S.wind(g)
   for _=1,n do
-    b.vy=b.vy+790*(g.gravity or 1)*h
+    b.vy=b.vy+790*(g.gravity or 1)*(g.rule=="giant" and .85 or 1)*h
+    b.vx=b.vx+wind*h
     b.x,b.y=b.x+b.vx*h,b.y+b.vy*h
     b.angle=b.angle+b.vx*h*.008
     if b.x<32+b.r then b.x=32+b.r; b.vx=math.abs(b.vx)*.88 end
     if b.x>1248-b.r then b.x=1248-b.r; b.vx=-math.abs(b.vx)*.88 end
     if b.y<150+b.r then b.y=150+b.r; b.vy=math.abs(b.vy)*.8 end
-    rectBounce(b,{x=632,y=S.net,w=16,h=S.floor-S.net})
+    rectBounce(b,{x=632,y=net,w=16,h=S.floor-net})
+    if g.rule=="pinball" then
+      for _,q in ipairs(S.bumpers) do
+        local dx,dy=b.x-q.x,b.y-q.y
+        local d=math.sqrt(dx*dx+dy*dy)
+        if d<b.r+q.r then
+          local nx,ny=0,-1; if d>.001 then nx,ny=dx/d,dy/d end
+          b.x,b.y=q.x+nx*(b.r+q.r+.2),q.y+ny*(b.r+q.r+.2)
+          -- Always away from the bumper, and lively; never straight up and down.
+          local dot=b.vx*nx+b.vy*ny
+          if dot<0 then b.vx,b.vy=b.vx-2*dot*nx,b.vy-2*dot*ny end
+          local out=b.vx*nx+b.vy*ny
+          if out<520 then b.vx,b.vy=b.vx+(520-out)*nx,b.vy+(520-out)*ny end
+          if math.abs(b.vx)<120 then b.vx=b.x<640 and 190 or -190 end
+          event(g,"bump",q.x,q.y)
+        end
+      end
+    end
     for _,r in ipairs(platforms) do rectBounce(b,r) end
     for _,p in ipairs(g.players) do
       if p.out<=0 and not (b.ignoreSlot==p.slot and (b.ignoreTime or 0)>0) then
         local dx,dy=b.x-p.x,b.y-p.y
         local dist=math.sqrt(dx*dx+dy*dy)
-        if (p.swing or 0)>0 and dist<80 and smashReach(g,p,b,platforms) then
+        if (p.swing or 0)>0 and dist<math.max(80,b.r+60) and smashReach(g,p,b,platforms) then
           local power=(p.grounded and 980 or 1080)+(dist<53 and 70 or 0)
           if g.rule=="speed" then power=power*1.15 end
           b.vx,b.vy=p.aimX*power,p.aimY*power
@@ -385,7 +486,7 @@ local function stepBall(g,b,dt,platforms)
             b.vx=clamp((nx*395+p.vx*.52+direction*155)*power,-840,840)
             b.vy=-(rising and 710 or 565)*power
             -- Above-net rising contacts can drive the ball down toward the far court.
-            if rising and b.y<S.net-55 and nx*direction>.3 then
+            if rising and b.y<S.netTop(g)-55 and nx*direction>.3 then
               b.vx=direction*780*power; b.vy=160
             end
             p.cooldown=.16

@@ -3,7 +3,7 @@ local A={enabled=true,sources={}}
 function A.load()
   if next(A.sources) then return end
   if not love.sound or not love.audio then return end
-  local defs={hit={370,.085},spike={175,.14},swing={310,.045},smash={125,.19},jump={230,.055},point={610,.26},explode={70,.3},serve={520,.12},win={780,.45},lava={110,.16},reform={440,.15}}
+  local defs={hit={370,.085},spike={175,.14},bump={540,.09},swing={310,.045},smash={125,.19},jump={230,.055},point={610,.26},explode={70,.3},serve={520,.12},win={780,.45},lava={110,.16},reform={440,.15}}
   for name,d in pairs(defs) do
     local count=math.floor(22050*d[2])
     local data=love.sound.newSoundData(count,22050,16,1)

@@ -86,10 +86,39 @@ function R.background(g)
     for x=p.x+10,p.x+p.w-10,20 do line(ink,x,p.y+5,x+8,p.y+12,2,.5) end
   end
   -- See-through net, with a bright, readable collision rail.
-  for y=S.net+12,680,14 do line(cream,634,y,646,y,1,.3) end
-  line(cream,640,S.net+5,640,684,2,.38)
-  box(cream,632,S.net,16,7,3)
-  circle(gold,640,S.net,6)
+  local net=S.netTop(g)
+  for y=net+12,680,14 do line(cream,634,y,646,y,1,.3) end
+  line(cream,640,net+5,640,684,2,.38)
+  box(cream,632,net,16,7,3)
+  circle(gold,640,net,6)
+  if g.rule=="net" then
+    -- Arrows show which way the net is heading.
+    local up=math.cos(g.time*1.5)<0 and -1 or 1
+    for _,x in ipairs({616,664}) do
+      color(gold,.8); love.graphics.polygon("fill",x-8,net+20-up*5,x+8,net+20-up*5,x,net+20+up*8)
+    end
+  elseif g.rule=="pinball" then
+    for i,q in ipairs(S.bumpers) do
+      local glow=g.bumped and g.bumped[q.x] and math.max(0,1-(g.time-g.bumped[q.x])*5) or 0
+      circle(i%2==0 and mint or coral,q.x,q.y,q.r+6+glow*9,.22+glow*.4)
+      circle(ink,q.x,q.y,q.r); circle(i%2==0 and mint or coral,q.x,q.y,q.r-5)
+      circle(cream,q.x,q.y,q.r*.42)
+    end
+  elseif g.rule=="ice" then
+    box({.72,.92,1},32,679,1216,10,3,.85)
+    for x=60,1220,70 do line({1,1,1},x,684,x+26,680,2,.8) end
+  elseif g.rule=="bounce" then
+    for x=44,1226,36 do line(gold,x,686,x+18,680+math.sin(g.time*9+x)*2,3,.9); line(gold,x+18,680+math.sin(g.time*9+x)*2,x+36,686,3,.9) end
+  elseif g.rule=="wind" then
+    -- The streaks move with the wind, and grow with it.
+    local drift=-math.cos(g.time*.9)/.9*700
+    local push=S.wind(g)/430
+    for i=1,26 do
+      local x=32+(i*197+drift*(.7+i%4*.15))%1216
+      local y=185+(i*83)%440
+      line(cream,x,y,x+push*70,y,2,.18+math.abs(push)*.4)
+    end
+  end
 end
 local function player(p,g)
   if p.defeated then return end
@@ -129,10 +158,14 @@ function R.ball(g,b)
     love.graphics.circle("line",b.x,220,25+math.sin(g.time*15)*4)
     return
   end
+  local seen=S.visible(g,b)
+  if seen<.02 then return end
+  if seen<1 then circle(cream,b.x,b.y,b.r,seen); return end
   if g.bomb and b.fuse<2 then circle(coral,b.x,b.y,30+math.sin(g.time*25)*4,.14) end
   circle(ink,b.x+2,b.y+4,b.r+2,.45)
   love.graphics.push(); love.graphics.translate(b.x,b.y); love.graphics.rotate(b.angle)
   circle(g.bomb and {.18,.21,.25} or cream,0,0,b.r)
+  love.graphics.scale(b.r/20)
   color(g.bomb and coral or coral); love.graphics.setLineWidth(4)
   love.graphics.arc("line","open",0,0,13,-1.3,1.3)
   line(g.bomb and gold or {.18,.50,.52},-12,-14,7,16,4)
@@ -159,6 +192,9 @@ function R.hud(g,app)
   -- Only match state belongs over the court: score and a brief serve countdown.
   text(tostring(g.score[1]),548,163,32,coral,72,"center")
   text(tostring(g.score[2]),660,163,32,mint,72,"center")
+  if g.phase~="serve" and g.phase~="finished" and (g.rule or "classic")~="classic" then
+    text(S.ruleNames[g.rule],490,203,12,muted,300,"center")
+  end
   if g.phase=="serve" then
     text(S.ruleNames[g.rule or "classic"],360,205,22,gold,560,"center")
     text(S.ruleHints[g.rule or "classic"],340,236,13,cream,600,"center")
