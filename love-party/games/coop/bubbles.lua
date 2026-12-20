@@ -22,22 +22,26 @@ local function retire(g,j)
 end
 -- Waves grow steadily: more bubbles, bigger ones (giants from wave 8),
 -- faster sideways drift and busier ledges. Each size costs 2^(size-1).
-function B.layout(n)
-  local top=n<3 and 2 or n<8 and 3 or 4
-  local budget=math.floor(3+n*1.6)
+-- A crew of more than two shoots more, so every extra player adds bubbles,
+-- speed and earlier giants, and the gap widens as the waves climb.
+function B.layout(n,crew)
+  local extra=math.max(0,(crew or 2)-2)
+  local top=n<3 and 2 or n<8-extra*2 and 3 or 4
+  local budget=math.floor((3+n*1.6)*(1+extra*(.35+n*.015)))
+  local most=7+extra*2
   local sizes={}
-  while budget>0 and #sizes<7 do
+  while budget>0 and #sizes<most do
     local size=top
     while size>1 and 2^(size-1)>budget do size=size-1 end
     sizes[#sizes+1]=size; budget=budget-2^(size-1)
   end
-  return sizes,1+math.min(.6,(n-1)*.03)
+  return sizes,1+math.min(.6+extra*.1,(n-1)*(.03+extra*.01))
 end
 function B.wave(g,n)
   g.wave=n; g.bubbles={}; g.pickups={}; g.freeze=0
   g.spent=g.spent or {}; for j=#(g.ropes or {}),1,-1 do retire(g,j) end; g.ropes={}
-  g.clock=B.seconds(g); g.phase="ready"; g.timer=1.5
-  local sizes,pace=B.layout(n)
+  g.visited=nil; g.clock=B.seconds(g); g.phase="ready"; g.timer=1.5
+  local sizes,pace=B.layout(n,#g.players)
   for i,size in ipairs(sizes) do
     g.bubbles[i]=bubble(size,g.width*i/(#sizes+1),150+(i%2)*80,i%2==0 and 1 or -1,pace)
   end
@@ -198,6 +202,15 @@ function B.step(g,inputs,dt)
     if taken or k.life<=0 then table.remove(g.pickups,i) end
   end
   g.freeze=math.max(0,g.freeze-dt)
+  -- From wave 4 a crew of three or four gets a late visitor from above.
+  if #g.players>2 and g.wave>=4 and not g.visited and g.clock<B.seconds(g)-12 then
+    g.visited=true
+    for i=1,#g.players-2 do
+      local b=bubble(g.wave>=10 and 3 or 2,g.width*(.15+.7*g.rng()),-60,i%2==0 and 1 or -1,(select(2,B.layout(g.wave,#g.players))))
+      b.vy=0; b.entering=true; g.bubbles[#g.bubbles+1]=b
+    end
+    event(g,"pickup")
+  end
   local blocks=B.obstacles(g)
   for _,b in ipairs(g.bubbles) do
     b.immune=b.immune and b.immune>dt and b.immune-dt or nil
@@ -206,7 +219,8 @@ function B.step(g,inputs,dt)
       b.vy=b.vy+GRAVITY*dt; b.x=b.x+b.vx*dt; b.y=b.y+b.vy*dt
       if b.x-b.r<0 then b.x=b.r; b.vx=math.abs(b.vx) end
       if b.x+b.r>g.width then b.x=g.width-b.r; b.vx=-math.abs(b.vx) end
-      if b.y-b.r<g.ceiling then b.y=g.ceiling+b.r; b.vy=math.abs(b.vy) end
+      if b.entering then b.entering=b.y-b.r<g.ceiling or nil
+      elseif b.y-b.r<g.ceiling then b.y=g.ceiling+b.r; b.vy=math.abs(b.vy) end
       if b.y+b.r>=g.floor then b.y=g.floor-b.r; b.vy=bounce[b.size] end
       for _,r in ipairs(blocks) do
         if b.vy>0 and oldBottom<=r.y and b.y+b.r>=r.y and b.x>r.x-b.r*.5 and b.x<r.x+r.w+b.r*.5 then b.y=r.y-b.r; b.vy=bounce[b.size] end

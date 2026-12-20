@@ -16,21 +16,72 @@ local function hex(p)
   end
   return slots[(p.slot-1)%4+1]
 end
-local heartShape={}
-for i=0,39 do
-  local t=i/40*math.pi*2
-  heartShape[#heartShape+1]=16*math.sin(t)^3/16
-  heartShape[#heartShape+1]=-(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))/16
+-- Shapes are meshes fanned out from their middle: filling a hollow outline as
+-- one polygon paints triangles over each other, which shows when see-through.
+local function fan(points,cy)
+  local vertices={{0,cy or 0}}
+  for i=1,#points,2 do vertices[#vertices+1]={points[i],points[i+1]} end
+  vertices[#vertices+1]={points[1],points[2]}
+  return G.newMesh({{"VertexPosition","float",2}},vertices,"fan","static")
 end
+local shapes={}
 local function heart(x,y,s,c,a)
-  G.push(); G.translate(x,y); G.scale(s*1.05)
-  color(c,a); G.polygon("fill",heartShape)
-  G.pop()
+  if not shapes.heart then
+    local pts={}
+    for i=0,63 do
+      local t=i/64*math.pi*2
+      pts[#pts+1]=math.sin(t)^3
+      pts[#pts+1]=-(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))/16
+    end
+    shapes.heart=fan(pts,-.05)
+  end
+  color(c,a); G.draw(shapes.heart,x,y,0,s*1.05)
 end
-local function star(x,y,r,c,a)
-  local pts={}
-  for i=0,9 do local ang=-math.pi/2+i*math.pi/5; local rr=i%2==0 and r or r*.45; pts[#pts+1]=x+math.cos(ang)*rr; pts[#pts+1]=y+math.sin(ang)*rr end
-  color(c,a); G.polygon("fill",pts)
+-- A heart in two halves along a jagged crack, `open` from 0 to 1 apart.
+local function broken(x,y,s,c,a,open)
+  if not shapes.left then
+    local crack={{0,-.31},{.13,-.08},{-.12,.16},{.12,.42},{-.06,.66},{0,1.06}}
+    for side,name in pairs({[-1]="left",[1]="right"}) do
+      local pts={}
+      for i=0,40 do
+        local t=i/40*math.pi
+        pts[#pts+1]=side*math.sin(t)^3
+        pts[#pts+1]=-(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))/16
+      end
+      for i=#crack,1,-1 do pts[#pts+1]=crack[i][1]; pts[#pts+1]=crack[i][2] end
+      shapes[name]=G.newMesh({{"VertexPosition","float",2}},(function()
+        local v={}
+        for _,tri in ipairs(love.math.triangulate(pts)) do for i=1,6,2 do v[#v+1]={tri[i],tri[i+1]} end end
+        return v end)(),"triangles","static")
+    end
+  end
+  color(c,a)
+  G.draw(shapes.left,x-open*s*.14,y+open*s*.05,-open*.16,s)
+  G.draw(shapes.right,x+open*s*.14,y+open*s*.05,open*.16,s)
+end
+-- Plump star with rounded points.
+local function star(x,y,r,c,a,turn)
+  if not shapes.star then
+    local pts={}
+    for i=0,119 do
+      local ang=-math.pi/2+i/120*math.pi*2
+      local d=math.abs(((i/24)+.5)%1-.5)*2
+      local rr=.52+.48*(1-d)^1.35
+      if d<.14 then rr=rr-.06*(1-d/.14)^2 end
+      pts[#pts+1]=math.cos(ang)*rr; pts[#pts+1]=math.sin(ang)*rr
+    end
+    shapes.star=fan(pts)
+  end
+  color(c,a); G.draw(shapes.star,x,y,turn or 0,r)
+end
+-- Soft round glow, strongest in the middle.
+local function glow(x,y,r,c,a)
+  if not shapes.glow then
+    local v={{0,0,0,0,1,1,1,1}}
+    for i=0,40 do local ang=i/40*math.pi*2; v[#v+1]={math.cos(ang),math.sin(ang),0,0,1,1,1,0} end
+    shapes.glow=G.newMesh(v,"fan","static")
+  end
+  color(c,a); G.draw(shapes.glow,x,y,0,r)
 end
 -- One small glyph per power, drawn inside a pickup bubble or above a player.
 function V.glyph(kind,x,y,s,a)
@@ -56,18 +107,38 @@ function V.glyph(kind,x,y,s,a)
 end
 local function background(g,w)
   local h=800
-  -- Vertical gradient in a few bands, then soft drifting blobs.
-  for i=0,15 do
-    local t=i/15; G.setColor(C.sky1[1]+(C.sky2[1]-C.sky1[1])*t,C.sky1[2]+(C.sky2[2]-C.sky1[2])*t,C.sky1[3]+(C.sky2[3]-C.sky1[3])*t)
-    G.rectangle("fill",0,i*h/16,w,h/16+1)
+  if not shapes.sky then
+    local top,mid,low={.04,.06,.17},{.13,.11,.31},{.36,.20,.42}
+    local v={}
+    for _,band in ipairs({{0,top},{.55,mid},{1,low}}) do
+      local y,c=band[1],band[2]
+      v[#v+1]={0,y,0,0,c[1],c[2],c[3],1}; v[#v+1]={1,y,0,0,c[1],c[2],c[3],1}
+    end
+    shapes.sky=G.newMesh(v,"strip","static")
   end
-  for i=1,14 do
-    local x=(i*397+g.time*(8+i%5*3))%(w+200)-100; local y=60+(i*173)%560
-    color(sizes[i%3+1],.03); G.circle("fill",x,y,60+(i*37)%90)
+  G.setColor(1,1,1); G.draw(shapes.sky,0,0,0,w,h)
+  for i=1,60 do
+    local x=(i*211)%w; local y=(i*97)%430
+    color(C.ink,.22+.18*math.sin(g.time*1.3+i*1.7)); G.circle("fill",x,y,1+(i%3)*.5)
   end
-  for i=1,40 do
-    local x=(i*211)%w; local y=(i*97)%(g.floor-40)
-    color(C.ink,.06+.05*math.sin(g.time*1.3+i)); G.circle("fill",x,y,1.6)
+  -- A big moon and slow, far bubbles of light.
+  glow(w*.78,190,250,{.95,.82,.95},.22); color({.97,.91,.92},.95); G.circle("fill",w*.78,190,58)
+  color({.86,.78,.86},.5); G.circle("fill",w*.78-18,178,11); G.circle("fill",w*.78+20,208,15); G.circle("fill",w*.78+12,166,7)
+  for i=1,12 do
+    local x=(i*397+g.time*(8+i%5*3))%(w+300)-150; local y=80+(i*173)%520
+    glow(x,y,80+(i*37)%90,sizes[i%4+1],.10)
+  end
+  -- Three rows of hills, darker towards the front.
+  for k=1,3 do
+    local c=({{.24,.15,.36},{.16,.12,.30},{.09,.10,.23}})[k]
+    local base,height=560+k*52,90-k*14
+    color(c)
+    local last
+    for x=0,w+24,24 do
+      local y=base-height*(.5+.5*math.sin(x*.0052*(1+k*.35)+k*2.1))-18*math.sin(x*.017+k)
+      if last then G.polygon("fill",x-24,last,x,y,x,g.floor,x-24,g.floor) end
+      last=y
+    end
   end
 end
 local function hud(g,w)
@@ -97,11 +168,29 @@ local function hud(g,w)
 end
 local function bubble(b,frozen)
   local c=frozen and C.ice or sizes[b.size]
-  color(c,.2); G.circle("fill",b.x,b.y,b.r)
-  color(c,.12); G.circle("fill",b.x,b.y,b.r*.72)
-  G.setLineWidth(3); color(c,.95); G.circle("line",b.x,b.y,b.r)
-  color(C.ink,.7); G.circle("fill",b.x-b.r*.32,b.y-b.r*.36,b.r*.16)
-  color(C.ink,.35); G.circle("fill",b.x-b.r*.08,b.y-b.r*.52,b.r*.07)
+  if not shapes.soap then
+    -- Clear in the middle, colour gathering towards the rim.
+    local v={}
+    local rings={{0,.10},{.55,.16},{.82,.36},{.96,.80},{1,.95}}
+    for k=2,#rings do
+      local a,z=rings[k-1],rings[k]
+      for i=0,47 do
+        local p,q=i/48*math.pi*2,(i+1)/48*math.pi*2
+        local function at(ring,ang) return {math.cos(ang)*ring[1],math.sin(ang)*ring[1],0,0,1,1,1,ring[2]} end
+        for _,vertex in ipairs({at(a,p),at(z,p),at(z,q),at(a,p),at(z,q),at(a,q)}) do v[#v+1]=vertex end
+      end
+    end
+    shapes.soap=G.newMesh(v,"triangles","static")
+  end
+  -- A little wobble, as if it were really made of soap.
+  local wob=frozen and 0 or math.sin(b.x*.02+b.y*.013)*.035
+  glow(b.x,b.y,b.r*1.45,c,.16)
+  color(c,1); G.draw(shapes.soap,b.x,b.y,0,b.r*(1+wob),b.r*(1-wob))
+  G.setLineWidth(math.max(2,b.r*.07)); color({1,1,1},.75)
+  G.arc("line","open",b.x,b.y,b.r*.76,math.pi*1.08,math.pi*1.42)
+  color({1,1,1},.85); G.circle("fill",b.x+b.r*.12,b.y-b.r*.74,math.max(1.5,b.r*.045))
+  G.setLineWidth(math.max(1.5,b.r*.04)); color({1,1,1},.28)
+  G.arc("line","open",b.x,b.y,b.r*.78,math.pi*.15,math.pi*.4)
 end
 -- Each player's harpoon is drawn in their own colour; a ghost rope glows.
 -- `thin` runs from 1 to 0 while a spent rope shrinks to a thread and fades.
@@ -147,11 +236,19 @@ function V.draw(g)
   background(g,w)
   local frozen=g.freeze>0
   for _,r in ipairs(B.obstacles(g)) do
-    color(C.gold,.18); G.rectangle("fill",r.x-4,r.y-4,r.w+8,r.h+8,9)
-    color(C.gold); G.rectangle("fill",r.x,r.y,r.w,r.h,6)
+    -- Floating ledge: warm top, darker underside.
+    color({.05,.05,.12},.45); G.rectangle("fill",r.x+3,r.y+6,r.w-6,r.h+4,9)
+    color({.62,.38,.30}); G.rectangle("fill",r.x,r.y,r.w,r.h,8)
+    color(C.gold); G.rectangle("fill",r.x,r.y,r.w,r.h*.5,6)
+    color({1,1,1},.35); G.rectangle("fill",r.x+8,r.y+2,r.w-16,2,1)
   end
   color(C.ground); G.rectangle("fill",0,g.floor,w,800-g.floor)
-  color(C.mint,.85); G.rectangle("fill",0,g.floor,w,4)
+  color({.16,.42,.42}); G.rectangle("fill",0,g.floor,w,10)
+  color(C.mint,.95); G.rectangle("fill",0,g.floor,w,4)
+  for i=0,math.floor(w/26) do
+    local x=i*26+(i*7)%11; local lean=math.sin(g.time*1.4+i)*2
+    color(C.mint,.75); G.polygon("fill",x,g.floor+2,x+6,g.floor+2,x+3+lean,g.floor-7-(i*5)%6)
+  end
   local colors={}; for _,p in ipairs(g.players) do colors[p.slot]=hex(p) end
   for _,r in ipairs(g.ropes) do rope(g,r,colors[r.slot] or C.gold) end
   for _,r in ipairs(g.spent or {}) do rope(g,r,colors[r.slot] or C.gold,1-r.t/B.SPENT) end
@@ -195,13 +292,26 @@ function V.draw(g)
     for i=1,g.wave do color(C.gold,math.sin(t*math.pi)*.9); G.circle("fill",w/2+(i-(g.wave+1)/2)*40,330,12) end
   elseif g.phase=="won" then
     color(C.sky1,.55); G.rectangle("fill",0,0,w,800)
+    -- Little stars fly out from behind one big golden one.
+    local t=love.timer and love.timer.getTime() or g.time
+    glow(w/2,370,330,C.gold,.35)
     for i=1,60 do
-      local ang=i*2.4; local d=(g.time*90+i*23)%420
-      star(w/2+math.cos(ang)*d,380+math.sin(ang)*d*.7,6+(i%4)*3,sizes[i%3+1],1-d/420)
+      local ang=i*2.4; local d=90+(t*90+i*23)%400
+      star(w/2+math.cos(ang)*d,370+math.sin(ang)*d*.75,7+(i%4)*4,sizes[i%4+1],1-(d-90)/400,t*(i%2==0 and 1 or -1)+i)
     end
-    star(w/2,370,90,C.gold,.95)
+    local beat=1+.04*math.sin(t*3)
+    star(w/2,376,118*beat,{.80,.45,.16},1,math.sin(t*1.5)*.08)
+    star(w/2,370,112*beat,C.gold,1,math.sin(t*1.5)*.08)
+    glow(w/2-28,338,46,{1,1,1},.55)
+    for i=1,g.hearts do heart(w/2+(i-(g.hearts+1)/2)*46,540,17,C.coral,1) end
   elseif g.phase=="lost" then
-    color({.2,.02,.05},.5); G.rectangle("fill",0,0,w,800)
+    color({.14,.03,.10},.6); G.rectangle("fill",0,0,w,800)
+    local now=love.timer and love.timer.getTime() or 1
+    g.lostAt=g.lostAt or now
+    local open=1-(1-math.min(1,(now-g.lostAt)/.5))^3
+    glow(w/2,370,280,C.coral,.28)
+    broken(w/2,376,108,{.55,.16,.26},1,open); broken(w/2,368,108,C.coral,1,open)
+    glow(w/2-60,318,40,{1,1,1},.4)
   end
   if g.flash>0 then color(C.coral,g.flash*.45); G.rectangle("fill",0,0,w,800) end
 end

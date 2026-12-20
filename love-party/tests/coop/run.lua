@@ -143,6 +143,21 @@ return function()
       assert(cost>=last and pace>=1 and #sizes<=7); last=cost
     end
     local big=B.layout(8); assert(big[1]==4)
+    -- The bigger the crew, the more there is to do, and increasingly so.
+    local function cost(n,crew) local sum=0; for _,size in ipairs((B.layout(n,crew))) do sum=sum+2^(size-1) end; return sum end
+    for n=1,20 do
+      assert(cost(n,1)==cost(n,2) and cost(n,3)>cost(n,2) and cost(n,4)>cost(n,3))
+      assert(select(2,B.layout(n,4))>=select(2,B.layout(n,2)))
+    end
+    assert(cost(10,4)-cost(10,2)>cost(3,4)-cost(3,2))
+    local g=B.new({{slot=1},{slot=2},{slot=3},{slot=4}}); B.wave(g,5); g.phase="play"
+    for _,p in ipairs(g.players) do p.invuln=999 end
+    local before=#g.bubbles; for _=1,120*13 do B.step(g,{},1/120) end
+    assert(#g.bubbles==before+2,"late visitors join a crew of four")
+    for _=1,240 do B.step(g,{},1/120) end
+    for _,b in ipairs(g.bubbles) do assert(b.y>0 and not b.entering) end
+    g=B.new(seats); B.wave(g,5); g.phase="play"; for _,p in ipairs(g.players) do p.invuln=999 end
+    before=#g.bubbles; for _=1,120*13 do B.step(g,{},1/120) end; assert(#g.bubbles==before,"two players keep the old pace")
   end)
   check("CPU crews can clear rows and pop bubbles",function()
     local bots={{slot=1,bot=true},{slot=2,bot=true}}
