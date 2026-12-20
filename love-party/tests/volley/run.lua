@@ -113,10 +113,36 @@ return function()
     assert(g.ball.ghost>0 and g.players[1].vy<0 and g.score[1]+g.score[2]==0)
     ticks(g,100); assert(g.ball.ghost<=0 and g.ball.fuse>6)
   end)
-  test("lava knocks player out temporarily",function()
-    local g=S.new({arena="lava"}); g.phase="play"; g.players[1].x=260
+  test("lava knocks a player out until the round is over",function()
+    local g=S.new({arena="lava",seats={{slot=1},{slot=2}}}); g.phase="play"; g.players[1].x=260
     S.step(g,{},1/120); assert(g.players[1].out>0)
-    ticks(g,164); assert(g.players[1].out<=0 and g.players[1].y<500)
+    for _=1,600 do g.ball.x,g.ball.y,g.ball.vy=1100,300,0; S.step(g,{[1]={move=1,jump=true}},1/120); g.events={} end
+    assert(g.phase=="play" and g.players[1].out>0 and g.players[1].x==260,"still out five seconds later")
+    g.ball.x,g.ball.y=1100,680; S.step(g,{},1/120); assert(g.phase=="point")
+    ticks(g,240); assert(g.players[1].out<=0 and g.players[1].x==440,"back for the next round")
+  end)
+  test("teammates are solid, and can be stood on and jumped off",function()
+    local function pair(gap) local g=S.new({seats={{slot=1},{slot=3}}}); g.phase="play"
+      g.players[1].x,g.players[2].x=200,200+gap; g.balls={}; return g,g.players[1],g.players[2] end
+    local g,a,b=pair(120)
+    ticks(g,120,{[1]={move=1}})
+    assert(math.abs(b.x-320)<1 and a.x>255 and a.x<b.x-50,"a walker is stopped by someone standing still")
+    g,a,b=pair(200); ticks(g,120,{[1]={move=1},[3]={move=-1}})
+    assert(a.x<b.x-50 and math.abs((a.x+b.x)/2-300)<6,"two pushing each other is a stalemate")
+    g,a,b=pair(0); a.y,a.grounded=b.y-120,false
+    ticks(g,120); assert(a.grounded and math.abs(b.y-a.y-54)<1,"you land on a head and stay there")
+    ticks(g,60,{[3]={move=1}}); assert(math.abs(a.x-b.x)<3 and a.y<b.y-50,"and ride along")
+    ticks(g,5,{[1]={jump=true}}); assert(a.vy<-400 and b.y==S.floor-S.radius,"jump off a head")
+    local solo=S.new({seats={{slot=1}}}); solo.phase="play"; solo.balls={}
+    local alone,stacked=9999,9999
+    g,a,b=pair(0); a.y,a.grounded=b.y-54,false; ticks(g,10)
+    for _=1,60 do ticks(solo,1,{[1]={jump=true}}); ticks(g,1,{[1]={jump=true}})
+      alone,stacked=math.min(alone,solo.players[1].y),math.min(stacked,a.y) end
+    assert(stacked<alone-45,"from a head you get higher")
+    g,a,b=pair(0); a.y,a.grounded=b.y-54,false; ticks(g,10); ticks(g,12,{[3]={jump=true}})
+    assert(a.y<b.y-50 and a.y<S.floor-S.radius-110,"whoever jumps lifts the one on top")
+    for _,x in ipairs({42,599}) do g,a,b=pair(0); a.x,b.x=x,x; ticks(g,30)
+      assert(math.abs(a.x-b.x)>50 and math.min(a.x,b.x)>=42 and math.max(a.x,b.x)<=599,"nobody is pushed out of the court") end
   end)
   test("moving platform carries its standing player",function()
     local g=S.new({arena="elevator"}); local p=g.players[1]; local r=S.platforms(g)[1]

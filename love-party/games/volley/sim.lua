@@ -149,6 +149,14 @@ function S.bot(g,p)
     if p.grounded and S.hazard(p.x+move*48) and math.abs(target-p.x)>35 then jump=true end
     if S.hazard(target) and chaser~=p then target=p.team==1 and 145 or 1135 end
   end
+  -- A teammate in the way is solid: hop over them.
+  if chaser==p and p.grounded then
+    for _,mate in ipairs(g.players) do
+      local gap=(mate.x-p.x)*(target>p.x and 1 or -1)
+      if mate~=p and mate.team==p.team and mate.out<=0 and gap>0 and gap<S.radius*2+14
+        and math.abs(target-p.x)>30 and math.abs(mate.y-p.y)<S.radius then jump=true end
+    end
+  end
   if jump and p.grounded and g.time>=(p.botNextJump or 0) then
     p.botJumpUntil=g.time+.42; p.botNextJump=g.time+.65
   end
@@ -169,11 +177,9 @@ local function playerStep(g,p,input,dt,platforms,oldPlatforms)
   p.swing=math.max(0,(p.swing or 0)-dt)
   p.smashCooldown=math.max(0,(p.smashCooldown or 0)-dt)
   p.aimDisplay=math.max(0,(p.aimDisplay or 0)-dt)
-  if p.out>0 then
-    p.out=p.out-dt
-    if p.out<=0 then p.x,p.y,p.vx,p.vy=spawn(g,p),430,0,0; event(g,"respawn",p.x,p.y,p.team) end
-    return
-  end
+  -- Out is out: whoever burns sits out the rest of the round; S.serve brings
+  -- everyone back.
+  if p.out>0 then return end
   input=input or {}
   local move=clamp(input.move or 0,-1,1)
   local jump=input.jump or false
@@ -223,6 +229,54 @@ local function playerStep(g,p,input,dt,platforms,oldPlatforms)
     if S.lava(g) and S.hazard(p.x) then
       p.out=1.35; event(g,"lava",p.x,S.floor,p.team)
     else p.y,p.vy,p.grounded=S.floor-S.radius,0,true end
+  end
+end
+-- Teammates are solid: they block each other, and can stand on and jump off
+-- each other's heads. Runs after everyone has moved; p.px,p.py is where each
+-- one was before. (The net keeps the two teams apart.)
+local HEAD,SIDE=S.radius*2-4,S.radius*2-6
+local function limitX(p) return clamp(p.x,p.team==1 and 42 or 640+12+S.radius,p.team==1 and 640-12-S.radius or 1238) end
+local function collide(g)
+  for _,p in ipairs(g.players) do p.rideOn=nil end
+  for i,a in ipairs(g.players) do
+    for j=i+1,#g.players do
+      local b=g.players[j]
+      if a.team==b.team and a.out<=0 and b.out<=0 and not a.defeated and not b.defeated then
+        local up,low=a,b
+        if b.py<a.py or (b.py==a.py and b.slot<a.slot) then up,low=b,a end
+        local dx,dy=up.x-low.x,low.y-up.y
+        if math.abs(dx)<SIDE and dy<HEAD and dy>-HEAD then
+          if low.py-up.py>=HEAD-8 then
+            -- On top: the lower one carries the upper one, or bumps them upwards.
+            up.y=math.max(150+S.radius,low.y-HEAD)
+            if up.y>low.y-HEAD then low.y=up.y+HEAD; low.vy=math.max(0,low.vy) end
+            if up.vy>=low.vy then
+              up.vy=low.vy; up.grounded=true; up.coyote=.1; up.rideOn=low.slot
+              up.x=up.x+(low.x-low.px); up.x=limitX(up)
+            end
+          else
+            -- Side on: the one walking into the other gives way, so whoever
+            -- stands still keeps their place. Both pushing means a stalemate.
+            local side=dx>0 and 1 or dx<0 and -1 or (up.px>=low.px and 1 or -1)
+            local depth=SIDE-math.abs(dx)
+            local upIn,lowIn=math.max(0,-up.vx*side),math.max(0,low.vx*side)
+            local total=upIn+lowIn
+            local share=total>0 and upIn/total or .5
+            up.x=up.x+side*depth*share; up.x=limitX(up)
+            low.x=low.x-side*depth*(1-share); low.x=limitX(low)
+            -- Against a wall the other one takes what is left.
+            local left=SIDE-(up.x-low.x)*side
+            if left>.01 then
+              up.x=up.x+side*left; up.x=limitX(up)
+              left=SIDE-(up.x-low.x)*side
+              if left>.01 then low.x=low.x-side*left; low.x=limitX(low) end
+            end
+            if upIn>0 then up.vx=0 end
+            if lowIn>0 then low.vx=0 end
+          end
+        end
+      end
+    end
   end
 end
 local function rectBounce(b,r)
@@ -357,11 +411,13 @@ function S.step(g,inputs,dt)
   local oldPlatforms=S.platforms(g)
   g.time=g.time+dt
   local platforms=S.platforms(g)
+  for _,p in ipairs(g.players) do p.px,p.py=p.x,p.y end
   if g.phase=="point" then
     g.timer=g.timer-dt
     for _,p in ipairs(g.players) do
       if not p.defeated then playerStep(g,p,p.bot and S.bot(g,p) or (inputs or {})[p.slot],dt,platforms,oldPlatforms) end
     end
+    collide(g)
     if g.timer<=0 then
       if g.winner then g.phase="finished" else S.serve(g,g.pointTeam) end
     end
@@ -381,6 +437,7 @@ function S.step(g,inputs,dt)
     playerStep(g,p,p.bot and S.bot(g,p) or (inputs or {})[p.slot],dt,platforms,oldPlatforms)
     g.ball=primary
   end
+  collide(g)
   if g.phase=="serve" then
     g.timer=g.timer-dt
     if g.timer<=0 then
