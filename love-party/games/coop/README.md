@@ -1,7 +1,6 @@
 # Splitscreen Club Co-op Arcade
 
-Two original LÖVE 11.5 games inspired by shared falling-block puzzles and
-Bubble Trouble/Pang. Procedural graphics and synthesized audio; no downloads
+One original LÖVE 11.5 game inspired by Bubble Trouble/Pang. Procedural graphics and synthesized audio; no downloads
 or external Lua dependencies needed. Keyboard and local gamepads supported.
 
 ## Play
@@ -13,35 +12,13 @@ love games/coop-arcade
 love games/coop-arcade --game=bubble-buddies
 ```
 
-Up/Down chooses a game; Left/Right chooses CPU practice or human players;
-Enter/A starts. Stack Together has two players. Bubble Buddies has two or four
+Left/Right chooses CPU practice or human players;
+Enter/A starts. Bubble Buddies has two or four
 players in standalone mode and supports two to four occupied Splitscreen Club seats.
 Start/Escape pauses; Q/B from pause returns to the menu. F11 toggles fullscreen,
 M toggles sound. Choose **two human players** to use a second gamepad instead
 of the CPU. The menu reports detected controllers. A disconnected pad pauses
 play (or requests the Splitscreen Club party); remaining controller slots stay stable.
-
-### Stack Together
-
-Each player places falling pieces in one half of a shared 12x18 board. Only
-full-width rows clear. Clear 12 together to win; either half reaching the top
-ends the match. Seven-piece bags (seeded per round, so every round differs),
-rotation with wall kicks, landing ghosts, soft drop, hard drop, next-piece
-preview, and a CPU teammate are included. The well fills the screen height with
-no text: each player's face and next piece sit beside their half, and a meter
-on both sides of the well shows the shared rows. Start opens the menu with
-Resume, Restart and the settings (rows to clear, falling speed); the same menu
-exists in Bubble Buddies.
-
-| Input | Move | Rotate | Soft drop | Hard drop |
-| --- | --- | --- | --- | --- |
-| P1 keyboard | A/D | W | S | Space |
-| P2 keyboard | Left/Right | Up | Down | Enter |
-| Controller | D-pad or stick | A | D-pad Down | B |
-
-If Splitscreen Club seats the two players in slots 3/4, their keyboard equivalents
-are J/L, I rotate, K soft drop, U hard drop; and Numpad 4/6, 8 rotate,
-5 soft drop, 0 hard drop. The game displays the occupied slots' controls.
 
 ### Bubble Buddies
 
@@ -83,7 +60,7 @@ popped bubble's rim breaks into a ring of droplets. The `powerups` setting turns
 
 ## Splitscreen Club
 
-Both games have local catalog entries and entries in `examples/party-shelf.json`.
+The game has local catalog entries and entries in `examples/party-shelf.json`.
 For a focused source shelf, run the daemon from the repository root with
 `GAMENIGHT_LIBRARY=examples/coop-shelf.json` and `love` on PATH.
 
@@ -102,7 +79,6 @@ published to the hosted store and do not declare fictional download URLs.
 
 ```sh
 love games/coop-arcade --test
-love games/coop-arcade --preview=stack
 love games/coop-arcade --preview=bubbles
 love games/coop-arcade --preview=menu
 python3 games/coop-arcade/package.py
@@ -110,13 +86,11 @@ python3 games/coop-arcade/package.py
 
 Screenshots and test results go to LÖVE's `gamenight-coop-arcade` save directory.
 Preview faces are synthetic studio-format test drawings, not user profiles.
-Packaging produces `dist/stack-together.love` and `dist/bubble-buddies.love`,
-each selecting the correct game by default. LÖVE remains a separate runtime.
+Packaging produces `dist/bubble-buddies.love`. LÖVE remains a separate runtime.
 
-Simulation tests cover cooperative row clears, stack settling, seam boundaries,
-hard drops, top-out/win, bubble splitting, wave transitions, shared damage,
+Simulation tests cover bubble splitting, wave transitions, shared damage,
 invulnerability, timers, and CPU play. Physical gamepads need a couch check.
-`tests/protocol.ps1 -GameDir PATH -GameId stack-together` (or `bubble-buddies`)
+`tests/protocol.ps1 -GameDir PATH -GameId bubble-buddies`
 checks native Windows hello, ready, pause/resume, a complete match, reprepare,
 and disconnect. Copy the script locally first if Windows blocks PowerShell
 scripts on WSL network shares, then pass the original source directory.

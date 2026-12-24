@@ -102,11 +102,11 @@ function tests.controllers_are_never_shared_between_players()
     equal(input.pads[2], nil)
 end
 function tests.participation()
-	local mode = require("games.siege")
+	-- A mode that lets people in halfway keeps the match and everyone's score.
+	local mode = { join = function(state, player) player.score = 0; state.joined = player.id end }
 	local seats = { { index = 0, occupant = { kind = "local", player_id = "one" }, controller = "ordinal:1" } }
 	local ids = { { id = "one", name = "One" }, { id = "two", name = "Two" } }
-	local state = mode.new(U.players(seats, ids), U.rng(1))
-	state.wave, state.teamScore = 7, 123
+	local state = { players = U.players(seats, ids), wave = 7 }
 	state.players[1].score = 42
 	local original = state.players[1]
 	seats[2] = { index = 1, occupant = { kind = "local", player_id = "two" }, controller = "ordinal:0" }
@@ -117,9 +117,7 @@ function tests.participation()
 	equal(original.score, 42)
 	equal(original.presence, "sleeping")
 	equal(state.wave, 7)
-	equal(state.teamScore, 123)
-	equal(state.players[2].hp, 3)
-	equal(state.players[2].invul, 3)
+	equal(state.joined, "two")
 	apply(mode, state, seats, ids, { { player_id = "one", state = "active" } })
 	equal(#state.players, 2)
 	equal(original.presence, "active")
@@ -372,7 +370,6 @@ function tests.bot_soak_all_player_counts()
 	end
 end
 require("tests.blast")
-require("tests.siege")
 local n = 0
 for name, test in pairs(tests) do
 	test()

@@ -1,6 +1,6 @@
 # Splitscreen Club LÖVE Party Pack
 
-Seven local multiplayer games sharing one Splitscreen Club integration. MIT licensed.
+Four local multiplayer games sharing one Splitscreen Club integration. MIT licensed.
 No assets or accounts to download, no internet connection during play.
 Requires LÖVE 11.5; Splitscreen Club downloads this shared runtime separately.
 
@@ -9,19 +9,17 @@ Requires LÖVE 11.5; Splitscreen Club downloads this shared runtime separately.
 | Neon Trails | Survive the trails; last rider earns +3, then everyone respawns | Turn; no reversing |
 | Blast Party | Destroy crates, collect powers and be the last alive | Move, A to place a bomb, B to detonate remote bombs |
 | Volley Trouble | Win volleyball rounds across four courts, with rotating rules | Move, A/LB jump, X/RB/RT smash, right stick aim |
-| Stack Together | Build a tower together | Move, A rotate, B drop, Y swap with the shared slot (pass a piece to your teammate) |
 | Bubble Buddies | Clear bubbles cooperatively and grab power-ups | Move, A fire |
-| Neon Siege | Survive together; shared score and combo, no friendly fire | Move, right stick to aim, A to dash, B for pulse |
 
 Games own their round rules and score screens. Rounds repeat automatically after
 results; only an explicit game switch ends the host session. Back/Select pauses
-and opens the lobby. All seven games use the same lifecycle, controller ownership,
+and opens the lobby. All four games use the same lifecycle, controller ownership,
 prewarming, focus and continuous-play implementation. Volley Trouble adds its
 own simulation, full-screen renderer, sounds and live setting declarations.
 
 ## Play
 
-Run `love love-party` from the repository. Choose a game with 1–7 or
+Run `love love-party` from the repository. Choose a game with 1–4 or
 the controller D-pad, Enter/A to start, F2 to choose 2–4 players.
 A packaged `.love` file opens its game directly. Escape/Back returns to the
 standalone menu; rounds otherwise restart automatically.
@@ -77,7 +75,7 @@ Run packaging and integration commands below from the sibling Splitscreen Club h
 python scripts/package-love-party.py --output dist/party --love /path/to/love
 ```
 
-Produces seven deterministic `.love` files, checksums, a collection ZIP and
+Produces four deterministic `.love` files, checksums, a collection ZIP and
 an optional `shelf.json` with absolute local paths. Merge those shelf entries
 with your lobby entry when configuring `GAMENIGHT_LIBRARY`. The build never
 changes the Windows installer's contents or assumes an unpublished download URL.
@@ -144,51 +142,15 @@ The tests cover 120 seeded arenas, blast shapes, walls/crates, chain reactions,
 remote ownership, kicking, press edges, upgrades and round resets. Bot soak tests
 exercise all four games with 2, 3 and 4 players.
 
-## Neon Siege
-
-A fast geometric co-op arena shooter for 2–4 local players. Aim and fire with the right stick; release it to stop shooting. Keyboard players auto-target the nearest
-active enemy, so shared keyboard players can focus on moving and dodging.
-A/action dashes through danger with brief immunity (1.2-second cooldown).
-B/secondary clears nearby enemies and bullets (10-second cooldown).
-
-Chasers rush, weavers weave, splitters break into three shards, and forts shoot.
-Waves cycle through sweeps, pincers, corner attacks and crosswinds. Groups arrive
-2.2 seconds apart with 1.4-second warnings. Clear every enemy to earn a three-second
-break before the next wave. Counts increase gradually (up to 32 main enemies);
-weavers unlock at wave 3, splitters at 5 and forts at 7. Enemy speed rises modestly
-with wave number, capped at +30%. Warnings stay harmless while a player is too close.
-From wave 5 dashers lock a flashing line and then charge along it; from wave 6
-orbiters circle at range and fire small aimed fans. Every fourth wave brings a boss,
-rotating through the Overseer (radial volleys), the Hive Queen (hatches chasers and
-fires wide fans) and the Serpent (an armoured body that blocks shots and dies with
-its head). Bosses shrug off dashes and take only a little damage from pulses.
-From wave 7 a lethal black hole appears on every other wave.
-Kills build a shared multiplier up to x5; damage or a 2.5-second gap resets it.
-Pickups permanently add spread, piercing or rapid fire for the current round, or repair one HP. Different upgrades combine; collecting the same type again does not multiply its effect. Upgrades survive revives and reset on a new round. Firing uses unlimited ammunition.
-
-Each player has three HP. Stay close to a fallen teammate for 1.2 seconds to
-revive them; they also return after six seconds if someone remains alive.
-Going down plays a falling death wail. An entire team down for two seconds ends the match. Everyone shares the score.
-Player bullets never hurt teammates. The nebula sky, parallax stars, ringed planet, shapes, particles and synthesized
-sounds are generated in code; there are no external art assets.
-
-Simulation tests cover swept bullet collisions, piercing, immunity, revives,
-team wipes, pulse cooldowns, splitters, pickups, aim deadzones and entity caps.
-A 270-second bot simulation exercises two, three and four players, with a
-64-enemy ceiling (including splitter shards) and bounded projectile/particle counts. Performance timing is
-reported for diagnosis, without a machine-dependent CI threshold.
-
 ## Presentation
 
 During play, games show a compact player/score/timer row and the arena. Titles,
 taglines, control bars and power-up legends stay off the playfield. The standalone
 selection screen shows the selected game's controls; full keyboard bindings and
 power-up details are documented above. Other arenas enlarge without changing simulation
-coordinates or stretching their shapes. Neon Siege uses the full display as its
-arena, with no border or letterboxing, and adapts its world width to the display. Neon Siege keeps a small shared combo
-score below the arena and health indicators beside players.
+coordinates or stretching their shapes.
 
-Bumper Royale has been retired after playtesting. Its source remains in version control for reference, but it is excluded from the playable collection and release packages. Ricochet Club, Paint Rush, Meteor Dash and Anticonception were removed entirely.
+Neon Siege and Stack Together are Warp games now, in ontola/warp-game-engine. Bumper Royale has been retired after playtesting. Its source remains in version control for reference, but it is excluded from the playable collection and release packages. Ricochet Club, Paint Rush, Meteor Dash and Anticonception were removed entirely.
 
 ## Executable integration observations
 
@@ -205,4 +167,4 @@ Missing renderer support is a failed check, never inferred from accepting protoc
 
 ## Party settings
 
-All seven active modes declare game-specific settings. See [the settings reference](https://splitscreen.club/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.
+All four active modes declare game-specific settings. See [the settings reference](https://splitscreen.club/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.

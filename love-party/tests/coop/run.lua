@@ -1,67 +1,8 @@
 return function()
-  local T,B=require("games.coop.stack"),require("games.coop.bubbles")
+  local B=require("games.coop.bubbles")
   local seats={{slot=1,name="P1"},{slot=2,name="P2"}}
   local n=0
   local function check(name,f) f(); n=n+1; print("PASS "..name) end
-  check("a half row waits for the teammate",function()
-    local g=T.new(seats)
-    for x=1,6 do g.board[18][x]=1 end
-    assert(T.clear(g)==0 and g.rows==0)
-    for x=7,12 do g.board[18][x]=2 end
-    assert(T.clear(g)==1 and g.rows==1 and #g.board==18)
-  end)
-  check("multiple rows clear and stacks settle",function()
-    local g=T.new(seats); g.board[16][3]=4
-    for y=17,18 do for x=1,12 do g.board[y][x]=2 end end
-    assert(T.clear(g)==2 and g.board[18][3]==4)
-  end)
-  check("piece movement cannot cross the shared seam",function()
-    local g=T.new(seats); local p=g.players[1]
-    assert(not T.fits(g,p,7,3,0))
-    p=g.players[2]; assert(not T.fits(g,p,4,3,0))
-  end)
-  check("hard drop locks four cells and produces the next piece",function()
-    local g=T.new(seats); T.step(g,{[1]={drop=true}},1/120)
-    local count=0; for _,r in ipairs(g.board) do for _ in pairs(r) do count=count+1 end end
-    assert(count==4 and g.players[1].y==1)
-  end)
-  check("Y swaps with one slot both players share, once per piece",function()
-    local g=T.new(seats); local p,q=g.players[1],g.players[2]
-    local first,second,third=p.kind,p.next,nil
-    T.step(g,{[1]={hold=true}},1/120)
-    assert(g.hold==first and g.holdBy==1 and p.kind==second and p.held); third=p.next
-    -- Holding the button, or pressing again before landing, does nothing.
-    T.step(g,{[1]={}},1/120); T.step(g,{[1]={hold=true}},1/120)
-    assert(g.hold==first and p.kind==second)
-    -- The teammate takes the passed piece into their own half.
-    local theirs=q.kind
-    T.step(g,{[2]={hold=true}},1/120)
-    assert(q.kind==first and g.hold==theirs and g.holdBy==2 and q.x==q.lane+1)
-    T.step(g,{[1]={drop=true}},1/120)
-    assert(p.kind==third and not p.held)
-    T.step(g,{[1]={hold=true}},1/120)
-    assert(p.kind==theirs and g.hold==third and p.y==1 and p.rot==0)
-  end)
-  check("up on the stick no longer rotates; A does",function()
-    local M=require("games.coop")(T); local Input=require("shared.input")
-    local sample=Input.sample
-    Input.sample=function() return {x=0,y=-1,action=false,secondary=false,tertiary=false} end
-    assert(not M.input(1).rotate)
-    Input.sample=function() return {x=0,y=0,action=true,secondary=false,tertiary=true} end
-    local a=M.input(1); assert(a.rotate and a.hold)
-    Input.sample=sample
-  end)
-  check("shared target wins and terminal state freezes",function()
-    local g=T.new(seats); g.rows=11
-    for x=1,12 do g.board[18][x]=2 end
-    T.clear(g); assert(g.phase=="won")
-    local time=g.time; T.step(g,{},1); assert(g.time==time)
-  end)
-  check("blocked spawn loses cleanly",function()
-    local g=T.new(seats)
-    for y=1,4 do for x=1,6 do g.board[y][x]=1 end end
-    T.spawn(g,g.players[1]); assert(g.phase=="lost")
-  end)
   check("large bubbles split into exactly two smaller bubbles",function()
     local g=B.new(seats); g.phase="play"
     g.bubbles={{size=3,x=600,y=300,r=52,vx=0,vy=0}}
@@ -123,17 +64,12 @@ return function()
     local g=B.new(seats); local x=g.players[2].x
     B.resize(g,1920,1080); assert(math.abs(g.width-800*16/9)<.01 and math.abs(g.players[2].x-x*g.width/1280)<.01)
   end)
-  check("stack rounds draw their pieces from the round generator",function()
-    local U=require("shared.util"); local seen={}
-    for seed=1,12 do local g=T.new(seats,U.rng(seed*7919)); seen[g.players[1].kind..g.players[1].next..g.players[2].kind]=true end
-    local n=0; for _ in pairs(seen) do n=n+1 end; assert(n>=6)
-  end)
   check("restart from the start menu keeps players and applies settings",function()
-    local M=require("games.coop")(T); local U=require("shared.util")
+    local M=require("games.coop")(B); local U=require("shared.util")
     local s=M.new({{slot=1,name="A",id="a"},{slot=2,name="B",id="b"}},U.rng(5))
-    s.rows=3; assert(M.setting("target",20)); M.restart(s)
-    assert(s.rows==0 and s.target==20 and s.restarted and s.players[2].id=="b")
-    M.setting("target",12)
+    s.popped=3; assert(M.setting("hearts",8)); M.restart(s)
+    assert(s.popped==0 and s.hearts==8 and s.restarted and s.players[2].id=="b")
+    M.setting("hearts",6)
   end)
   check("bubble waves keep getting harder",function()
     local last=0
@@ -159,19 +95,14 @@ return function()
     g=B.new(seats); B.wave(g,5); g.phase="play"; for _,p in ipairs(g.players) do p.invuln=999 end
     before=#g.bubbles; for _=1,120*13 do B.step(g,{},1/120) end; assert(#g.bubbles==before,"two players keep the old pace")
   end)
-  check("CPU crews can clear rows and pop bubbles",function()
+  check("CPU crews pop bubbles",function()
     local bots={{slot=1,bot=true},{slot=2,bot=true}}
-    local rows,pops=0,0
-    for seed=1,5 do
-      local g=T.new(bots,seed*1723)
-      for _=1,14400 do T.step(g,{},1/120); g.events={} end
-      rows=rows+g.rows
-    end
+    local pops=0
     local g=B.new(bots)
     for _=1,14400 do B.step(g,{},1/120); g.events={} end
     pops=g.popped
-    print("CPU rows:",rows,"bubbles:",pops,"wave:",g.wave)
-    assert(rows>=5 and pops>=8)
+    print("CPU bubbles:",pops,"wave:",g.wave)
+    assert(pops>=8)
   end)
   print(n.." co-op checks passed")
 end

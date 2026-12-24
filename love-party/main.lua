@@ -3,9 +3,7 @@ local artCaptured = false
 local modes = {
 	require("games.trails"),
 	require("games.blast"),
-	require("games.siege"),
     require("games.volley"),
-    require("games.coop")(require("games.coop.stack")),
     require("games.coop")(require("games.coop.bubbles")),
 }
 local U = require("shared.util")

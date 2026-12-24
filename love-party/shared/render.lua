@@ -2,7 +2,6 @@ local R = { colors = { { 0.30, 0.92, 0.83 }, { 1, 0.43, 0.40 }, { 1, 0.82, 0.32 
 local G
 local Face = require("shared.face")
 local BlastRender = require("games.blast_render")
-local SiegeRender = require("games.siege_render")
 local function player_color(p)
 	if p.color and p.color:match("^#%x%x%x%x%x%x$") then
 		return {
@@ -61,21 +60,17 @@ function R.menu(modes, index, count)
 end
 function R.game(mode, s, remaining, finished, managed)
     if mode.render then return mode.render(s, remaining, finished, managed) end
-	R.begin(mode.id == "neon-siege" and s.width or nil)
+	R.begin()
 	-- Keep world coordinates stable; enlarge the arena independently of the HUD.
 	G.push()
 	local zoom = mode.id == "blast-party" and 1.38
 		or mode.id == "bumper-royale" and 1.23
 		or 1.065
-	if mode.id ~= "neon-siege" then
-		G.translate(640, 425)
-		G.scale(zoom)
-		G.translate(-640, -417)
-	end
+	G.translate(640, 425)
+	G.scale(zoom)
+	G.translate(-640, -417)
 	if mode.draw then
 		mode.draw(s, G, R.fonts, player_color)
-	elseif mode.id == "neon-siege" then
-		SiegeRender.draw(s, G, R.fonts, player_color)
 	elseif mode.id == "blast-party" then
 		BlastRender.draw(s, G, R.fonts, player_color)
 	elseif mode.id == "bumper-royale" then
@@ -168,7 +163,7 @@ function R.game(mode, s, remaining, finished, managed)
 	if mode.id == "blast-party" then BlastRender.drawUpgrades(s, G, R.fonts) end
 	if mode.coop then
 		centered(
-			s.teamScore .. "   /   x" .. (mode.id == "neon-siege" and require("games.siege").multiplier(s) or 1),
+			s.teamScore .. "   /   x" .. 1,
 			768,
 			"small",
 			{ 0.4, 0.65, 0.63 }

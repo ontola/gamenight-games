@@ -2,7 +2,7 @@
 local U=require('shared.util')
 local Lifecycle=require('shared.lifecycle')
 local coop=require('games.coop')
-local games={require('games.trails'),require('games.blast'),require('games.siege'),require('games.volley'),coop(require('games.coop.stack')),coop(require('games.coop.bubbles'))}
+local games={require('games.trails'),require('games.blast'),require('games.volley'),coop(require('games.coop.bubbles'))}
 local function roster() return {{slot=1,name='A',score=0},{slot=2,name='B',score=0}} end
 local idle={{x=0,y=0},{x=0,y=0}}
 local function defaults(game) for _,spec in ipairs(game.settings) do assert(game.setting(spec.key,spec.default)) end end
@@ -57,24 +57,13 @@ local function crates(density)
  return count
 end
 assert(crates(85)>crates(20));defaults(blast)
-local siege=games[3];local gravity=require('games.siege_gravity');local waves=require('games.siege_waves')
-siege.setting('gravity',0)
-local space=siege.new(roster(),U.rng(1));space.wave=7;space.time=10
-assert(#gravity.fields(space)==0 and gravity.portals==nil)
-siege.setting('gravity',150)
-assert(#gravity.fields(space)==0,'running round must retain its settings')
-space=siege.new(roster(),U.rng(1));space.wave=7;space.time=10
-assert(#gravity.fields(space)==1)
-assert(#waves.plan(2,2,1280,720,'intense')>#waves.plan(2,2,1280,720,'relaxed'));defaults(siege)
-local volley=games[4];volley.setting('target',3);volley.setting('arena','lava')
+local volley=games[3];volley.setting('target',3);volley.setting('arena','lava')
 local court=volley.new(roster());assert(court.target==3 and court.arena=='lava');defaults(volley)
-local stack=games[5];stack.setting('target',4)
-assert(stack.new(roster()).target==4);defaults(stack)
-local bubbles=games[6];bubbles.setting('hearts',2);bubbles.setting('wave_seconds',30);bubbles.setting('waves',1)
+local bubbles=games[4];bubbles.setting('hearts',2);bubbles.setting('wave_seconds',30);bubbles.setting('waves',1)
 local bubble=bubbles.new(roster());assert(bubble.hearts==2 and bubble.clock==30)
 bubble.phase='clear';bubble.timer=0;require('games.coop.bubbles').step(bubble,{},.01)
 assert(bubble.phase=='won');defaults(bubbles)
-print('PASS settings affect gameplay and respect round boundaries for all six shared games')
+print('PASS settings affect gameplay and respect round boundaries for all four shared games')
 
 
 
