@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ontola/splitscreen-club
-          ref: cc3ad5523acf87647057833ef467a701012d0618
+          ref: 8faeac2f3f90751fc8c66ff6b5380be40d21bd2a
           path: host
       - uses: actions/setup-python@v5
         with:
