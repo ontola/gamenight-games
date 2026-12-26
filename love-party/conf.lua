@@ -14,9 +14,7 @@ function love.conf(t)
 	t.window.width, t.window.height = 1280, 800
 	t.window.resizable, t.window.vsync = true, 1
     t.window.highdpi = true
-    local ok, game = pcall(require, "game")
-    local id = os.getenv("GNLOVE_GAME") or (ok and game.id)
-    t.window.fullscreen = id == "volley-trouble" and os.getenv("GAMENIGHT") ~= "1"
+    t.window.fullscreen = false
     t.window.fullscreentype = "desktop"
 	t.modules.physics, t.modules.video, t.modules.touch = true, false, false
 	if os.getenv("GAMENIGHT") == "1" then

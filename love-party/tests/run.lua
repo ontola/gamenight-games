@@ -318,27 +318,6 @@ function tests.controllers_keep_seat_holes()
 	equal(input.pads[1], replacement)
 	equal(input.pads[3], c)
 end
-function tests.simultaneous_trail_collision()
-	local m = require("games.trails")
-	local s = m.new(roster(2), U.rng(1))
-	local a, b = s.players[1], s.players[2]
-	a.x, a.y, a.dx, a.dy = 10, 10, 1, 0
-	b.x, b.y, b.dx, b.dy = 12, 10, -1, 0
-	s.grid = {}
-	m.update(s, 0.11, { { x = 0, y = 0 }, { x = 0, y = 0 } })
-	equal(a.alive, false)
-	equal(b.alive, false)
-	equal(a.score, 0)
-	equal(b.score, 0)
-end
-function tests.trail_no_reverse()
-	local m = require("games.trails")
-	local s = m.new(roster(2), U.rng(1))
-	local a = s.players[1]
-	local x = a.x
-	m.update(s, 0.11, { { x = -1, y = 0 }, { x = 0, y = 0 } })
-	equal(a.x, x + 1)
-end
 function tests.bumper_knockout()
 	local m = require("games.bumper")
 	local s = m.new(roster(2), U.rng(1))
@@ -352,7 +331,7 @@ function tests.bumper_knockout()
 	assert(a.x < 900)
 end
 function tests.bot_soak_all_player_counts()
-	for _, name in ipairs({ "bumper", "trails", "blast" }) do
+	for _, name in ipairs({ "bumper", "blast" }) do
 		local m = require("games." .. name)
 		for n = 2, 4 do
 			local s = m.new(roster(n), U.rng(123))
@@ -378,8 +357,5 @@ for name, test in pairs(tests) do
 end
 print("PASS " .. n .. " party pack tests")
 
-require("tests.volley.run")()
-
-require("tests.coop.run")()
 require("tests.performance")
 require("tests.settings")

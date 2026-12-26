@@ -1,26 +1,23 @@
 # Splitscreen Club LÖVE Party Pack
 
-Four local multiplayer games sharing one Splitscreen Club integration. MIT licensed.
+Blast Party, a local multiplayer game with a Splitscreen Club integration. MIT licensed.
+Neon Trails, Volley Trouble, Bubble Buddies, Neon Siege and Stack Together are
+Warp games now, in ontola/warp-game-engine. Do not add LÖVE versions of them again.
 No assets or accounts to download, no internet connection during play.
 Requires LÖVE 11.5; Splitscreen Club downloads this shared runtime separately.
 
 | Game | Goal | Controls |
 | --- | --- | --- |
-| Neon Trails | Survive the trails; last rider earns +3, then everyone respawns | Turn; no reversing |
 | Blast Party | Destroy crates, collect powers and be the last alive | Move, A to place a bomb, B to detonate remote bombs |
-| Volley Trouble | Win volleyball rounds across four courts, with rotating rules | Move, A/LB jump, X/RB/RT smash, right stick aim |
-| Bubble Buddies | Clear bubbles cooperatively and grab power-ups | Move, A fire |
 
 Games own their round rules and score screens. Rounds repeat automatically after
 results; only an explicit game switch ends the host session. Back/Select pauses
-and opens the lobby. All four games use the same lifecycle, controller ownership,
-prewarming, focus and continuous-play implementation. Volley Trouble adds its
-own simulation, full-screen renderer, sounds and live setting declarations.
+and opens the lobby. The runner handles lifecycle, controller ownership,
+prewarming, focus and continuous play.
 
 ## Play
 
-Run `love love-party` from the repository. Choose a game with 1–4 or
-the controller D-pad, Enter/A to start, F2 to choose 2–4 players.
+Run `love love-party` from the repository. Press Enter/A to start, F2 to choose 2–4 players.
 A packaged `.love` file opens its game directly. Escape/Back returns to the
 standalone menu; rounds otherwise restart automatically.
 
@@ -75,15 +72,15 @@ Run packaging and integration commands below from the sibling Splitscreen Club h
 python scripts/package-love-party.py --output dist/party --love /path/to/love
 ```
 
-Produces four deterministic `.love` files, checksums, a collection ZIP and
+Produces a deterministic `.love` file, checksums, a collection ZIP and
 an optional `shelf.json` with absolute local paths. Merge those shelf entries
 with your lobby entry when configuring `GAMENIGHT_LIBRARY`. The build never
 changes the Windows installer's contents or assumes an unpublished download URL.
 
 For a release, pass `--base-url https://your-host/immutable-release` to also
-generate Windows catalogue entries. Publish the `.love` files at that URL,
-then add the generated entries to the starter catalogue. The shared LÖVE
-runtime is reused, not included seven times.
+generate Windows catalogue entries. Publish the `.love` file at that URL,
+then add the generated entry to the starter catalogue. The shared LÖVE
+runtime is reused, not included in the package.
 
 ## Develop and test
 
@@ -93,7 +90,7 @@ in `main.lua` and the packaging script. Keep simulation free of LÖVE APIs.
 
 ```sh
 python scripts/test-love-simulation.py
-GNLOVE_DEMO=1 GNLOVE_GAME=neon-trails love love-party
+GNLOVE_DEMO=1 GNLOVE_GAME=blast-party love love-party
 ```
 
 `GNLOVE_MATCH_SECONDS` and `GNLOVE_SEED` support reproducible tests. Native
@@ -140,7 +137,7 @@ There is no friendly-fire immunity; your own explosions are dangerous too.
 
 The tests cover 120 seeded arenas, blast shapes, walls/crates, chain reactions,
 remote ownership, kicking, press edges, upgrades and round resets. Bot soak tests
-exercise all four games with 2, 3 and 4 players.
+exercise the game with 2, 3 and 4 players.
 
 ## Presentation
 
@@ -150,7 +147,7 @@ selection screen shows the selected game's controls; full keyboard bindings and
 power-up details are documented above. Other arenas enlarge without changing simulation
 coordinates or stretching their shapes.
 
-Neon Siege and Stack Together are Warp games now, in ontola/warp-game-engine. Bumper Royale has been retired after playtesting. Its source remains in version control for reference, but it is excluded from the playable collection and release packages. Ricochet Club, Paint Rush, Meteor Dash and Anticonception were removed entirely.
+Bumper Royale has been retired after playtesting. Its source remains in version control for reference, but it is excluded from the playable collection and release packages. Ricochet Club, Paint Rush, Meteor Dash and Anticonception were removed entirely.
 
 ## Executable integration observations
 
@@ -167,4 +164,4 @@ Missing renderer support is a failed check, never inferred from accepting protoc
 
 ## Party settings
 
-All four active modes declare game-specific settings. See [the settings reference](https://splitscreen.club/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.
+Blast Party declares game-specific settings. See [the settings reference](https://splitscreen.club/docs/settings) for keys, ranges and when changes apply. The shared test runner checks declarations, validation and gameplay effects.

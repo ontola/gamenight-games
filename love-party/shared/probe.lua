@@ -22,7 +22,7 @@ function P.install()
   if os.getenv("GNLOVE_PROBE_HOST_INPUT") ~= "1" then P.devices=pads end
   love.keyboard.isDown=function(key) return P.held == true and key == "escape" end
   if not love.graphics then return end
-  local avatar=require("games.volley.avatar")
+  local avatar=require("shared.avatar")
   local make=avatar.image
   avatar.image=function(payload)
     local image=make(payload)
@@ -66,10 +66,6 @@ function P.commands(mode, state)
   P.command=c.sequence
   if c.held~=nil then P.held=c.held end
   if c.back then love.event.push("keypressed","escape","escape",false) end
-  if c.winner and mode.id=="volley-trouble" and state then
-    mode.finish(state)
-    state.winner=c.winner
-  end
 end
 function P.observe(phase,state,remaining,mode)
   local now=love.timer.getTime()

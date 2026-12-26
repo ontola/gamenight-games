@@ -1,10 +1,7 @@
 local Probe = require("shared.probe")
 local artCaptured = false
 local modes = {
-	require("games.trails"),
 	require("games.blast"),
-    require("games.volley"),
-    require("games.coop")(require("games.coop.bubbles")),
 }
 local U = require("shared.util")
 local Input = require("shared.input")

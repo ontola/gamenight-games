@@ -94,23 +94,6 @@ function R.game(mode, s, remaining, finished, managed)
 				G.circle("line", p.x, p.y, 25)
 			end
 		end
-	elseif mode.id == "neon-trails" then
-		G.setColor(0.11, 0.15, 0.22)
-		G.rectangle("fill", 64, 155, 1152, 520)
-		for _, p in ipairs(s.players) do
-			local c = player_color(p)
-			G.setColor(c[1], c[2], c[3], p.alive and 0.85 or 0.2)
-			for _, v in ipairs(p.trail) do
-				G.rectangle("fill", 65 + v[1] * 24, 156 + v[2] * 20, 22, 18, 3, 3)
-			end
-			if p.alive then
-				G.setColor(1, 1, 1)
-				G.rectangle("fill", 69 + p.x * 24, 159 + p.y * 20, 14, 12, 3, 3)
-			end
-		end
-		if s.intermission then
-			centered("LAST RIDER +3  /  NEXT ROUND…", 395, "title")
-		end
 	else
 		for _, o in ipairs(s.objects) do
 			G.setColor(o.star and { 1, 0.82, 0.32 } or { 0.43, 0.49, 0.63 })

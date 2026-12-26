@@ -1,8 +1,7 @@
 -- Exercise the same declaration/change path as the host, then check gameplay.
 local U=require('shared.util')
 local Lifecycle=require('shared.lifecycle')
-local coop=require('games.coop')
-local games={require('games.trails'),require('games.blast'),require('games.volley'),coop(require('games.coop.bubbles'))}
+local games={require('games.blast')}
 local function roster() return {{slot=1,name='A',score=0},{slot=2,name='B',score=0}} end
 local idle={{x=0,y=0},{x=0,y=0}}
 local function defaults(game) for _,spec in ipairs(game.settings) do assert(game.setting(spec.key,spec.default)) end end
@@ -31,20 +30,7 @@ for _,game in ipairs(games) do
  end
  print('PASS settings declaration, routing and validation: '..game.id)
 end
-local trails=games[1]
-local slow=trails.new(roster(),U.rng(1))
-trails.setting('speed',175)
-local fast=trails.new(roster(),U.rng(1))
-trails.update(slow,.08,idle);trails.update(fast,.08,idle)
-assert(slow.players[1].x==8 and fast.players[1].x==9)
-trails.setting('round_pause','3.0 s')
--- Existing round stays unchanged, following round picks up both preferences.
-slow.players[1].alive=false;trails.update(slow,.11,idle)
-assert(slow.intermission==1.4)
-trails.update(slow,1.5,idle);slow.players[1].alive=false;trails.update(slow,.11,idle)
-assert(slow.intermission==3)
-defaults(trails)
-local blast=games[2]
+local blast=games[1]
 blast.setting('pickups',0);blast.setting('fuse','1.0 s')
 local bombs=blast.new(roster(),U.rng(1))
 assert(next(bombs.drops)==nil)
@@ -57,16 +43,7 @@ local function crates(density)
  return count
 end
 assert(crates(85)>crates(20));defaults(blast)
-local volley=games[3];volley.setting('target',3);volley.setting('arena','lava')
-local court=volley.new(roster());assert(court.target==3 and court.arena=='lava');defaults(volley)
-local bubbles=games[4];bubbles.setting('hearts',2);bubbles.setting('wave_seconds',30);bubbles.setting('waves',1)
-local bubble=bubbles.new(roster());assert(bubble.hearts==2 and bubble.clock==30)
-bubble.phase='clear';bubble.timer=0;require('games.coop.bubbles').step(bubble,{},.01)
-assert(bubble.phase=='won');defaults(bubbles)
-print('PASS settings affect gameplay and respect round boundaries for all four shared games')
-
-
-
+print('PASS settings affect gameplay and respect round boundaries')
 
 local output=os.getenv('GNLOVE_SETTINGS_OUTPUT')
 if output then

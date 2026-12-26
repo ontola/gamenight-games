@@ -2,7 +2,7 @@
 
 The shared LÖVE games live here. Their Git history was extracted from [Splitscreen Club](https://github.com/ontola/gamepad-party).
 
-- `love-party/`: Blast Party, Neon Trails, Volley Trouble and Bubble Buddies, plus their shared runner. Neon Siege and Stack Together are Warp games now, in ontola/warp-game-engine.
+- `love-party/`: Blast Party and its runner. Neon Siege, Stack Together, Neon Trails, Volley Trouble and Bubble Buddies are Warp games now, in ontola/warp-game-engine. Do not add LÖVE versions of them again.
 - `downhill-rush/`: Downhill Rush, a standalone Godot 4 mountain-bike party game.
 - `bombing-bugs/`: Bombing Bugs, a Godot 4 clay-style insect bomb arena with smooth movement, AI and teams. A separate successor experiment to Blast Party; it does not replace the published LÖVE build.
 - Hexstead moved to its own repository, [joepio/hexstead](https://github.com/joepio/hexstead), as a Godot 3D game. The earlier LÖVE prototype is in this repository's history.
